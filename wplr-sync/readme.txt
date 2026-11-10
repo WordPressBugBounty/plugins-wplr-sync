@@ -6,7 +6,7 @@ License: GPLv3
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 6.6.2
+Stable tag: 6.6.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,6 +62,10 @@ Replace all the files. Nothing else to do.
 Official FAQ is [here](https://meowapps.com/wplr-sync/issues/).
 
 == Changelog ==
+
+= 6.6.3 (2026/11/10) =
+* Fix: Security: Deleting a folder or gallery from the dashboard now requires Editor rights.
+* Update: Synced the common library.
 
 = 6.6.2 (2026/11/06) =
 * Fix: Security: Deleting a gallery or folder now only removes photos you have permission to delete (reported by Aabideen Bangash via WPScan).

@@ -2676,6 +2676,12 @@ class Meow_WPLR_Sync_Core {
 		return apply_filters( 'wplr_allow_usage', current_user_can( 'upload_files' ) );
 	}
 
+	// Collections have no owner and deleting one also deletes its photos, so upload_files is not
+	// enough: an Author could wipe an admin's galleries (wp.org security notice, 6.6.2). Same rule as the API.
+	public function can_delete_collections() {
+		return $this->can_access_features() && current_user_can( 'delete_others_posts' );
+	}
+
 }
 
 ?>

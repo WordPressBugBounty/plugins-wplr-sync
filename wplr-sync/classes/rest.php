@@ -173,12 +173,12 @@ class Meow_WPLR_Sync_Rest
 			) );
 			register_rest_route( $this->namespace, '/delete_folder', array(
 				'methods' => 'POST',
-				'permission_callback' => array( $this->core, 'can_access_features' ),
+				'permission_callback' => array( $this->core, 'can_delete_collections' ),
 				'callback' => array( $this, 'rest_delete_collection' )
 			) );
 			register_rest_route( $this->namespace, '/delete_gallery', array(
 				'methods' => 'POST',
-				'permission_callback' => array( $this->core, 'can_access_features' ),
+				'permission_callback' => array( $this->core, 'can_delete_collections' ),
 				'callback' => array( $this, 'rest_delete_collection' )
 			) );
 			register_rest_route( $this->namespace, '/move_collection', array(
