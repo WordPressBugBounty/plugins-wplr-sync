@@ -62,7 +62,6 @@ class Meow_WPLR_Sync_Core {
 	 */
 	function collection_images( $ids, $atts ){
 		$ids = empty( $ids ) ? array() : $ids;
-		$inner_folders = array();
 
 		if ( !array_key_exists( 'wplr-folder', $atts ) ) { return $ids; }
 
@@ -72,19 +71,13 @@ class Meow_WPLR_Sync_Core {
 		
 
 		if ( !empty( $folder ) ) {
-			$folder_collections = $this->get_collections_from_folder( $folder );
+			// wplr-recursive="true" also takes the collections of the sub-folders, at any depth.
+			$recursive = array_key_exists( 'wplr-recursive', $atts ) && $atts['wplr-recursive'] == 'true';
+			$folder_collections = $recursive
+				? $this->get_collections_from_folder_recursively( $folder )
+				: $this->get_collections_from_folder( $folder );
 			foreach ( $folder_collections as $collection ) {
 				$collections[] = $this->create_collection_array( $collection );
-			}
-
-			if ( array_key_exists( 'wplr-recursive', $atts ) &&  $atts['wplr-recursive'] == 'true' ) {
-				$inner_folders = $this->get_folders_from_folder( $folder );
-				foreach ( $inner_folders as $inner_folder ) {
-					$inner_folder_collections = $this->get_collections_from_folder( $inner_folder );
-					foreach ( $inner_folder_collections as $collection ) {
-						$collections[] = $this->create_collection_array( $collection );
-					}
-				}
 			}
 		}
 
@@ -119,7 +112,8 @@ class Meow_WPLR_Sync_Core {
 		$addedIds = array();
 
 		if ( !empty( $attrs['wplr-folder'] ) ) {
-			$newIds = $this->get_collections_from_folder( $attrs['wplr-folder'] );
+			// A folder shows the images of all the collections it contains, sub-folders included.
+			$newIds = $this->get_collections_from_folder_recursively( $attrs['wplr-folder'] );
 			$attrs['wplr-collection'] = implode( ',', $newIds );
 		}
 		if ( !empty( $attrs['wplr-collection'] ) ) {
@@ -590,6 +584,13 @@ class Meow_WPLR_Sync_Core {
 				WHERE wp_folder_id = %d AND is_folder = 0 ORDER BY name, lr_col_id", $folderId ) );
 		}
 		return $collections;
+	}
+
+	// The collections under a folder, at any depth.
+	function get_collections_from_folder_recursively( $folderId ) {
+		$children = $this->read_collections_recursively( $folderId );
+		$collections = array_filter( $children, function( $c ) { return !$c['is_folder']; } );
+		return array_column( $collections, 'wp_col_id' );
 	}
 
 	function get_folders_from_folder( $folderId = NULL) {
@@ -1286,6 +1287,37 @@ class Meow_WPLR_Sync_Core {
 		return $exists;
 	}
 
+	// A re-export that differs by a pixel gives a size a new file name (-1600x1066 becomes -1600x1067),
+	// and every URL written in a post breaks. When a size only moved by a pixel or two (rounding), its new
+	// file takes the name it had before, and the real dimensions stay in the metadata. A real crop is
+	// another image: it gets its new name, as WordPress wants.
+	// ponytail: a size that no longer exists (new image too small for it) still loses its file.
+	function keep_size_filenames( $old_meta, $new_meta, $basepath ) {
+		if ( empty( $old_meta['sizes'] ) || empty( $new_meta['sizes'] ) )
+			return $new_meta;
+		// In pixels, from the settings (Upload & Sync). 0: a size always takes its new name.
+		$tolerance = (int) apply_filters( 'wplr_size_tolerance', get_option( 'wplr_size_tolerance', 2 ) );
+		if ( $tolerance <= 0 )
+			return $new_meta;
+		$kept = array(); // new name => old name; sizes with the same dimensions share one file
+		foreach ( $new_meta['sizes'] as $name => $size ) {
+			$old = isset( $old_meta['sizes'][$name]['file'] ) ? $old_meta['sizes'][$name]['file'] : null;
+			if ( !$old || empty( $size['file'] ) || $old === $size['file'] )
+				continue;
+			$was = $old_meta['sizes'][$name];
+			if ( !isset( $was['width'], $was['height'] ) || abs( $was['width'] - $size['width'] ) > $tolerance
+				|| abs( $was['height'] - $size['height'] ) > $tolerance )
+				continue;
+			$new = $size['file'];
+			$old_path = trailingslashit( $basepath ) . $old;
+			if ( !isset( $kept[$new] ) && !file_exists( $old_path ) && @rename( trailingslashit( $basepath ) . $new, $old_path ) )
+				$kept[$new] = $old;
+			if ( isset( $kept[$new] ) && $kept[$new] === $old )
+				$new_meta['sizes'][$name]['file'] = $old;
+		}
+		return $new_meta;
+	}
+
 	function sync_media_update( $lrinfo, $tmp_path, $sync ) {
 		global $wpdb;
 		$table_name = $wpdb->prefix . "lrsync";
@@ -1387,6 +1419,7 @@ class Meow_WPLR_Sync_Core {
 				return false;
 			}
 			
+			$metadata = $this->keep_size_filenames( $meta, $metadata, $basepath );
 			wp_update_attachment_metadata( $wp_id, $metadata );
 
 			// Support for WP Retina 2x
@@ -1968,16 +2001,16 @@ class Meow_WPLR_Sync_Core {
 		}
 	}
 
-	function make_slug_unique( $col_id, $slug, $counter = null ) {
+	// Returns $slug, or $slug-2, $slug-3... if it is already used by another collection.
+	function make_slug_unique( $col_id, $slug ) {
 		global $wpdb;
-		$slug = is_null( $counter ) ? $slug : ($slug . '-' . $counter);
 		$tbl_col = $wpdb->prefix . 'lrsync_collections';
-		$exists = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $tbl_col
-			WHERE wp_col_id <> %d 
-			AND slug = %s", $col_id, $slug ) );
-		if ( $exists ) {
-			$counter = is_null( $counter ) ? 1 : $counter + 1;
-			$slug = $this->make_slug_unique( $col_id, $slug, $counter );
+		// The slug column is a TINYTEXT (255 bytes): a longer value makes the insert fail.
+		$base = substr( $slug, 0, 240 );
+		$slug = $base;
+		for ( $i = 2; $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $tbl_col
+			WHERE wp_col_id <> %d AND slug = %s", $col_id, $slug ) ); $i++ ) {
+			$slug = $base . '-' . $i;
 		}
 		return $slug;
 	}
@@ -2064,6 +2097,11 @@ class Meow_WPLR_Sync_Core {
 			if ( empty( $row ) ) {
 				// Collection needs to be created in DB.
 				$collection = $this->create_collection( $type, $collection->name, $parent_folder, $source, $collection->lr_col_id );
+				if ( !$collection ) {
+					// Never report a success when a collection of the hierarchy could not be created.
+					$this->log( "Could not create the $type: " . $wpdb->last_error );
+					return false;
+				}
 			}
 			else {
 				// Collection exists in DB, check for changes.

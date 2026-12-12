@@ -4,9 +4,9 @@ Tags: lightroom, sync, export, image, manager
 Donate link: https://www.patreon.com/meowapps
 License: GPLv3
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 6.6.3
+Stable tag: 6.6.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,8 @@ You can use attributes (collections='...', keywords='...') in the standard WP Ga
 === Synchronize with Lightroom ===
 
 If your plan is to synchronize Lightroom with WordPress, you will also need the WP/LR Sync Plugin for Lightroom. Please have a look at the official website of [Photo Engine](https://meowapps.com/wplr-sync/) for more information.
+
+[youtube https://www.youtube.com/watch?v=2IHPO4iQ588]
 
 Do you have many photos in your WordPress already and they are not linked with your Lightroom? No problem, Photo Engine can do that too. Using EXIF and image perceptual analysis, the plugin will help you linking them through a process call Total Synchronization or you can do it manually. The process is explained here: [Total Synchronization](https://meowapps.com/wplr-sync/tutorial/).
 
@@ -62,6 +64,18 @@ Replace all the files. Nothing else to do.
 Official FAQ is [here](https://meowapps.com/wplr-sync/issues/).
 
 == Changelog ==
+
+= 6.6.4 (2026/12/12) =
+* Fix: Security: The Lightroom user info call now returns only the ID, login and display name instead of the whole user record.
+* Add: Keep File Names setting (Off to 10 px) so thumbnails re-synced from Lightroom keep their file names when their size changes by a pixel or two, avoiding broken images in posts.
+* Add: Copy button for the token in the settings.
+* Update: New Meow Apps dashboard.
+* Update: Folder galleries and recursive collections now include the collections of all sub-folders.
+* Fix: Tokens pasted with spaces or invisible characters were refused.
+* Fix: Collections with the same name in different parents were getting wrong IDs.
+* 🎵 Discuss with others about Wplr Sync on [the Discord](https://discord.gg/bHDGh38).
+* 🌴 Keep us motivated with [a little review here](https://wordpress.org/support/plugin/wplr-sync/reviews/). Thank you!
+* 🥰 If you want to help us, check our [Patreon](https://www.patreon.com/meowapps). Thank you!
 
 = 6.6.3 (2026/11/10) =
 * Fix: Security: Deleting a folder or gallery from the dashboard now requires Editor rights.

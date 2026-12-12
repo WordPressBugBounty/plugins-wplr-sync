@@ -115,6 +115,7 @@ class Meow_WPLR_Sync_Admin extends MeowKit_WPLR_Admin {
 			'wplr_debugging_enabled' => false,
 			'wplr_catch_errors' => false,
 			'wplr_check_same_file' => false,
+			'wplr_size_tolerance' => 2,
 			'wplr_debuglogs' => false,
 			'wplr_hide_extensions' => false,
 			'wplr_protocol' => false,

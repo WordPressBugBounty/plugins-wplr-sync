@@ -5,7 +5,7 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
   class MeowKit_WPLR_Admin {
     public static $loaded = false;
     public static $version = '5.1';
-    public static $admin_version = '5.3';
+    public static $admin_version = '5.5';
     public static $network_license_modal_added = false;
     public static $network_license_plugins = [];
 
@@ -248,7 +248,7 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
       // question the plugin could have answered: the most common one by far is a
       // licence whose activation slot is held by another site, which reads as
       // "my licence is broken" and gets reported as a billing problem.
-      $issueLabel = __( 'License Issue', $this->domain );
+      $issueLabel = __( 'License Issue', 'wplr-sync' );
       if ( $isIssue ) {
         $license = get_option( $this->prefix . '_license', '' );
         $issue   = is_array( $license ) && !empty( $license['issue'] ) ? $license['issue'] : null;
@@ -257,22 +257,22 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
         // wrong label is worse than the generic one.
         $labels  = [
           // `error` codes, from a failed activation.
-          'no_activations_left'           => __( 'License in use on another site', $this->domain ),
-          'expired'                       => __( 'License expired', $this->domain ),
-          'disabled'                      => __( 'License revoked', $this->domain ),
-          'missing'                       => __( 'License key not recognized', $this->domain ),
-          'key_mismatch'                  => __( 'License key not recognized', $this->domain ),
-          'item_name_mismatch'            => __( 'License is for another plugin', $this->domain ),
-          'invalid_item_id'               => __( 'License is for another plugin', $this->domain ),
-          'missing_item_id'               => __( 'License is for another plugin', $this->domain ),
-          'bundle_activation_not_allowed' => __( 'This license cannot be activated directly', $this->domain ),
+          'no_activations_left'           => __( 'License in use on another site', 'wplr-sync' ),
+          'expired'                       => __( 'License expired', 'wplr-sync' ),
+          'disabled'                      => __( 'License revoked', 'wplr-sync' ),
+          'missing'                       => __( 'License key not recognized', 'wplr-sync' ),
+          'key_mismatch'                  => __( 'License key not recognized', 'wplr-sync' ),
+          'item_name_mismatch'            => __( 'License is for another plugin', 'wplr-sync' ),
+          'invalid_item_id'               => __( 'License is for another plugin', 'wplr-sync' ),
+          'missing_item_id'               => __( 'License is for another plugin', 'wplr-sync' ),
+          'bundle_activation_not_allowed' => __( 'This license cannot be activated directly', 'wplr-sync' ),
           // `license` statuses, when the key is known but not valid here.
-          'site_inactive'                 => __( 'License not activated on this site', $this->domain ),
-          'inactive'                      => __( 'License not activated on this site', $this->domain ),
+          'site_inactive'                 => __( 'License not activated on this site', 'wplr-sync' ),
+          'inactive'                      => __( 'License not activated on this site', 'wplr-sync' ),
           // Genuinely no answer from the store. NOT invalid_response, which means the
           // store replied and we could not make sense of it: blaming the connection
           // there would send people chasing a firewall that is working fine.
-          'no_response'                   => __( 'License server unreachable', $this->domain ),
+          'no_response'                   => __( 'License server unreachable', 'wplr-sync' ),
         ];
         if ( $issue !== null && isset( $labels[ $issue ] ) ) {
           $issueLabel = $labels[ $issue ];
@@ -288,7 +288,7 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
                 '<a href="#" class="meowapps-network-license-link" data-prefix="%s" data-plugin="%s" style="color: #d63638;">%s</a>',
                 esc_attr( $this->prefix ),
                 esc_attr( $this->nice_name_from_file( $this->mainfile ) ),
-                __( 'Register License', $this->domain )
+                __( 'Register License', 'wplr-sync' )
               ),
             ];
             // Track this plugin for the modal
@@ -302,13 +302,13 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
           elseif ( $this->isPro && $this->is_registered() ) {
             // Pro plugin is registered
             $new_links = [
-              'license' => '<span style="color: #a75bd6;">' . __( 'Pro Version', $this->domain ) . '</span>',
+              'license' => '<span style="color: #a75bd6;">' . __( 'Pro Version', 'wplr-sync' ) . '</span>',
             ];
           }
           else {
             // Free plugin
             $new_links = [
-              'license' => '<span>' . sprintf( __( '<a target="_blank" href="%s">Get the <u>Pro Version</u></a>', $this->domain ), esc_url( $this->pro_url( 'plugins-list' ) ) ) . '</span>',
+              'license' => '<span>' . sprintf( __( '<a target="_blank" href="%s">Get the <u>Pro Version</u></a>', 'wplr-sync' ), esc_url( $this->pro_url( 'plugins-list' ) ) ) . '</span>',
             ];
           }
         }
@@ -316,12 +316,12 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
           // Regular admin - show settings and license status
           $new_links = [
             'settings' =>
-            sprintf( __( '<a href="admin.php?page=%s_settings">Settings</a>', $this->domain ), $this->prefix ),
+            sprintf( __( '<a href="admin.php?page=%s_settings">Settings</a>', 'wplr-sync' ), $this->prefix ),
             'license' =>
             $this->is_registered() ?
-              ( '<span style="color: #a75bd6;">' . __( 'Pro Version', $this->domain ) . '</span>' ) :
-                  ( $neverActivated ? sprintf( '<a href="%s">%s</a>', esc_url( admin_url( 'admin.php?page=' . $this->prefix . '_settings' ) ), esc_html__( 'Activate your license', $this->domain ) ) :
-                  ( $isIssue ? ( '<span style="color: #ff3434;">' . esc_html( $issueLabel ) . '</span>' ) : ( '<span>' . sprintf( __( '<a target="_blank" href="%s">Get the <u>Pro Version</u></a>', $this->domain ), esc_url( $this->pro_url( 'plugins-list' ) ) ) . '</span>' ) ) ),
+              ( '<span style="color: #a75bd6;">' . __( 'Pro Version', 'wplr-sync' ) . '</span>' ) :
+                  ( $neverActivated ? sprintf( '<a href="%s">%s</a>', esc_url( admin_url( 'admin.php?page=' . $this->prefix . '_settings' ) ), esc_html__( 'Activate your license', 'wplr-sync' ) ) :
+                  ( $isIssue ? ( '<span style="color: #ff3434;">' . esc_html( $issueLabel ) . '</span>' ) : ( '<span>' . sprintf( __( '<a target="_blank" href="%s">Get the <u>Pro Version</u></a>', 'wplr-sync' ), esc_url( $this->pro_url( 'plugins-list' ) ) ) . '</span>' ) ) ),
           ];
         }
         $links = array_merge( $new_links, $links );
@@ -521,7 +521,7 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
       }
       $html = '<div class="notice notice-warning">';
       $html .= sprintf(
-        __( '<p>You are using the free version of <b>%1$s</b>, but a Pro license was found on this site. The Pro version was probably replaced by the free one during an update. <b>Download Pro again</b> from <a target="_blank" href="%2$s">your account at Meow Apps</a>: your license stays valid. If you prefer to keep the free version, click this button to clear this message.', $this->domain ),
+        __( '<p>You are using the free version of <b>%1$s</b>, but a Pro license was found on this site. The Pro version was probably replaced by the free one during an update. <b>Download Pro again</b> from <a target="_blank" href="%2$s">your account at Meow Apps</a>: your license stays valid. If you prefer to keep the free version, click this button to clear this message.', 'wplr-sync' ),
         $this->nice_name_from_file( $this->mainfile ),
         esc_url( 'https://meowapps.com/account/' )
       );
@@ -529,7 +529,7 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
                                                                                                                                                   <form method="post" action="">
                                                                                                                                                   <input type="hidden" name="' . $this->prefix . '_reset_sub" value="true"><input type="hidden" name="' . $this->prefix . '_reset_sub_nonce" value="' . esc_attr( wp_create_nonce( $this->prefix . '_reset_sub' ) ) . '">
                                                                                                                                                   <input type="submit" name="submit" id="submit" class="button" value="'
-      . __( 'Remove the license', $this->domain ) . '">
+      . __( 'Remove the license', 'wplr-sync' ) . '">
                                                                                                                                                     </form>
                                                                                                                                                     </p>';
       $html .= '</div>';
@@ -569,13 +569,15 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
           'manage_options',
           'meowapps-main-menu',
           [ $this, 'admin_meow_apps' ],
-          '',
+          // 'none', not '': an empty icon makes WordPress use dashicons-admin-generic, which 7.2
+          // renders as an inline SVG gear that showed behind the cat (12-2026).
+          'none',
           82
         );
         add_submenu_page(
           'meowapps-main-menu',
-          __( 'Dashboard', $this->domain ),
-          __( 'Dashboard', $this->domain ),
+          __( 'Dashboard', 'wplr-sync' ),
+          __( 'Dashboard', 'wplr-sync' ),
           'manage_options',
           'meowapps-main-menu',
           [ $this, 'admin_meow_apps' ]
@@ -603,6 +605,7 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
           #toplevel_page_meowapps-main-menu .meowapps-menu-icon { width: 20px; height: auto; position: absolute; margin-left: -28px; margin-top: 3px; }
           #toplevel_page_meowapps-main-menu .wp-menu-image { display: block !important; position: relative; }
           #toplevel_page_meowapps-main-menu .wp-menu-image::before { display: none !important; }
+          #toplevel_page_meowapps-main-menu .wp-menu-image > svg { display: none !important; }
           #toplevel_page_meowapps-main-menu .wp-menu-image .meowapps-menu-icon-folded { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, calc(-50% - 3px)); width: 20px; height: auto; }
           body.folded #toplevel_page_meowapps-main-menu .wp-menu-image .meowapps-menu-icon-folded { display: block; }
           body.folded #toplevel_page_meowapps-main-menu .meowapps-menu-icon { display: none; }
@@ -644,6 +647,7 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
       foreach ( (array) $menu as $index => $item ) {
         if ( isset( $item[2] ) && $item[2] === 'meowapps-main-menu' ) {
           $menu[ $index ][0] = $title;
+          $menu[ $index ][6] = 'none';
         }
       }
     }
@@ -651,7 +655,7 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
     public function meowapps_hide_dashboard_callback() {
       $html = '<input type="checkbox" id="meowapps_hide_meowapps" name="meowapps_hide_meowapps" value="1" ' .
       checked( 1, get_option( 'meowapps_hide_meowapps' ), false ) . '/>';
-      $html .= __( '<label>Hide <b>Meow Apps</b> Menu</label><br /><small>Hide Meow Apps menu and all its components, for a cleaner admin. This option will be reset if a new Meow Apps plugin is installed.<br /><b>Once activated, an option will be added in your General settings to display it again.</b></small>', $this->domain );
+      $html .= __( '<label>Hide <b>Meow Apps</b> Menu</label><br /><small>Hide Meow Apps menu and all its components, for a cleaner admin. This option will be reset if a new Meow Apps plugin is installed.<br /><b>Once activated, an option will be added in your General settings to display it again.</b></small>', 'wplr-sync' );
       echo MeowKit_WPLR_Helpers::wp_kses( $html );
     }
 
@@ -716,12 +720,12 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
           $utm = [ 'utm_source' => $folder, 'utm_medium' => 'dashboard-license' ];
           $item_key = strtoupper( $this->prefix ) . '_ITEM_ID';
           if ( $row['license'] === 'inactive' && defined( $item_key ) ) {
-            $row['license_action'] = [ 'label' => __( 'Renew', $this->domain ), 'external' => true,
+            $row['license_action'] = [ 'label' => __( 'Renew', 'wplr-sync' ), 'external' => true,
               'url' => add_query_arg( array_merge( [ 'edd_license_key' => $license['key'], 'download_id' => constant( $item_key ) ], $utm ),
                 'https://meowapps.com/checkout/' ) ];
           }
           else {
-            $row['license_action'] = [ 'label' => __( 'Get a license', $this->domain ), 'external' => true,
+            $row['license_action'] = [ 'label' => __( 'Get a license', 'wplr-sync' ), 'external' => true,
               'url' => add_query_arg( $utm, 'https://meowapps.com/' . $slug . '/' ) ];
           }
         }
@@ -739,7 +743,7 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
         if ( is_object( $update ) && !empty( $update->new_version ) && version_compare( $row['version'], $update->new_version, '<' ) ) {
           $row['latest'] = (string) $update->new_version;
           $row['behind'] = true;
-          $row['action'] = [ 'label' => __( 'Update', $this->domain ), 'url' => admin_url( 'plugins.php' ), 'external' => false ];
+          $row['action'] = [ 'label' => __( 'Update', 'wplr-sync' ), 'url' => admin_url( 'plugins.php' ), 'external' => false ];
         }
       }
       $extra = apply_filters( $this->prefix . '_meowapps_status', null );
@@ -890,7 +894,11 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
         'upload_max_filesize' => (string) ini_get( 'upload_max_filesize' ),
         'post_max_size' => (string) ini_get( 'post_max_size' ),
         'max_input_vars' => (string) ini_get( 'max_input_vars' ),
-        'https' => is_ssl(),
+        // The site's own address decides, not this request: behind a proxy or Cloudflare, is_ssl() can be
+        // false on a site every visitor reaches over HTTPS.
+        'https' => is_ssl() || 0 === strpos( home_url(), 'https://' ),
+        // A site on this computer (localhost, .local, .test...): no HTTPS there is normal, not a problem.
+        'local' => $this->is_local_site(),
         'multisite' => is_multisite(),
         'debug' => defined( 'WP_DEBUG' ) && WP_DEBUG,
         'debug_display' => defined( 'WP_DEBUG' ) && WP_DEBUG && ( !defined( 'WP_DEBUG_DISPLAY' ) || WP_DEBUG_DISPLAY ),
@@ -898,6 +906,9 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
         'cron_disabled' => defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON,
         // Minutes the oldest scheduled task is overdue: a few is normal, hours means cron isn't running.
         'cron_overdue' => $this->cron_overdue_minutes(),
+        // How many tasks are late out of how many, and the oldest one: a single stuck task
+        // (often left by a removed plugin) is not a cron that stopped.
+        'cron_late' => $this->cron_late_tasks(),
         'theme' => $theme->get( 'Name' ) . ' ' . $theme->get( 'Version' ),
         'locale' => get_locale(),
         'timezone' => wp_timezone_string(),
@@ -905,12 +916,49 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
       ];
     }
 
+    private function is_local_site() {
+      $host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+      if ( in_array( $host, [ 'localhost', '127.0.0.1', '::1' ], true ) || filter_var( $host, FILTER_VALIDATE_IP ) ) {
+        return true;
+      }
+      return (bool) preg_match( '/\.(local|test|localhost|lan|internal)$/', $host )
+        || ( function_exists( 'wp_get_environment_type' ) && 'local' === wp_get_environment_type() );
+    }
+
     private function cron_overdue_minutes() {
       $crons = function_exists( '_get_cron_array' ) ? _get_cron_array() : [];
-      if ( !is_array( $crons ) || empty( $crons ) ) {
+      // A timestamp can stay behind with no task in it (a plugin that edits the cron list
+      // itself): WordPress never runs or removes it, so it is not a late task (wp.org, 2026-11-22).
+      $crons = is_array( $crons ) ? array_filter( $crons, function ( $hooks ) {
+        return is_array( $hooks ) && !empty( $hooks );
+      } ) : [];
+      if ( empty( $crons ) ) {
         return 0;
       }
       return max( 0, (int) floor( ( time() - min( array_keys( $crons ) ) ) / 60 ) );
+    }
+
+    private function cron_late_tasks() {
+      $crons = function_exists( '_get_cron_array' ) ? _get_cron_array() : [];
+      $out = [ 'late' => 0, 'total' => 0, 'hook' => '' ];
+      if ( !is_array( $crons ) || empty( $crons ) ) {
+        return $out;
+      }
+      ksort( $crons, SORT_NUMERIC );
+      $limit = time() - HOUR_IN_SECONDS;
+      foreach ( $crons as $time => $hooks ) {
+        if ( !is_array( $hooks ) ) {
+          continue;
+        }
+        $out['total'] += count( $hooks );
+        if ( $time < $limit ) {
+          $out['late'] += count( $hooks );
+          if ( $out['hook'] === '' ) {
+            $out['hook'] = (string) array_key_first( $hooks );
+          }
+        }
+      }
+      return $out;
     }
 
     public function admin_meow_apps() {
@@ -928,7 +976,7 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
       }
       return sprintf(
         // translators: %1$s is the version of the interface; %2$s is a file path.
-        __( 'Thanks for using <a href="https://meowapps.com">Meow Apps</a>! This is the Meow Admin %1$s <br /><i>Loaded from %2$s </i>', $this->domain ),
+        __( 'Thanks for using <a href="https://meowapps.com">Meow Apps</a>! This is the Meow Admin %1$s <br /><i>Loaded from %2$s </i>', 'wplr-sync' ),
         MeowKit_WPLR_Admin::$version,
         __FILE__
       );

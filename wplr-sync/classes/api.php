@@ -128,6 +128,11 @@ class Meow_WPLR_Sync_API {
 			return false;
 		}
 
+		// A pasted token often carries spaces, line breaks or invisible characters; a token never has any.
+		if ( is_string( $token ) ) {
+			$clean = preg_replace( '/[\s\p{C}]+/u', '', $token );
+			$token = is_string( $clean ) ? $clean : trim( $token );
+		}
 		if ( !is_string( $token ) || strlen( $token ) < 12 || strlen( $token ) > 128 ) {
 			$this->error = "Authentification is missing.";
 			$wplr->log( $this->error );
@@ -135,14 +140,19 @@ class Meow_WPLR_Sync_API {
 			return false;
 		}
 
-		$prefix = defined( 'BLOG_ID_CURRENT_SITE' ) ? $wpdb->get_blog_prefix( BLOG_ID_CURRENT_SITE ) : $wpdb->prefix;
-		$tbl_meta = defined('CUSTOM_USER_META_TABLE' ) ? CUSTOM_USER_META_TABLE : $prefix . "usermeta";
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT user_id, meta_value FROM $tbl_meta
+		// $wpdb->usermeta is the table WordPress itself writes the token to (multisite and custom tables included).
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT user_id, meta_value FROM {$wpdb->usermeta}
 			WHERE meta_value = %s AND meta_key = %s", $token, 'wplr_auth_token' ) );
 		// The SQL match can be case-insensitive (collation): the token must match exactly.
 		if ( empty( $row ) || !is_string( $row->meta_value ) || !hash_equals( $row->meta_value, $token ) ) {
 			$this->error = "This token seems to be invalid.";
-			$wplr->log( $this->error );
+			// Never log the token itself: only what tells a bad paste from a lookup problem.
+			$stored = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->usermeta}
+				WHERE meta_key = %s AND meta_value <> ''", 'wplr_auth_token' ) );
+			$wplr->log( $this->error . " Received " . strlen( $token ) . " characters ("
+				. ( ctype_alnum( $token ) ? "letters and digits only" : "with other characters" ) . "), "
+				. "{$stored} user token(s) stored in {$wpdb->usermeta}."
+				. ( $wpdb->last_error ? " DB error: " . $wpdb->last_error : "" ) );
 			set_transient( $fail_key, $fails + 1, 15 * MINUTE_IN_SECONDS );
 			return false;
 		}
@@ -321,7 +331,7 @@ class Meow_WPLR_Sync_API {
 		global $wplr;
 		$hierarchy = $args->hierarchy;
 		if ( !$list = $wplr->sync_collection( $hierarchy ) ) {
-			return $this->response( null, false, $this->error );
+			return $this->response( null, false, $wplr->get_error() );
 		}
 		return $this->response( $list );
 	}
@@ -354,7 +364,12 @@ class Meow_WPLR_Sync_API {
 
 	// Get the User
 	function userinfo( $args ) {
-		return $this->response( $this->user->data );
+		// Only what Lightroom shows. The whole user record held the password hash and the email.
+		return $this->response( array(
+			'ID' => (string) $this->user->ID,
+			'user_login' => $this->user->user_login,
+			'display_name' => $this->user->display_name,
+		) );
 	}
 
 	/*******************************************************************
