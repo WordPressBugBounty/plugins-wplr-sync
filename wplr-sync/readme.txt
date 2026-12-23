@@ -3,10 +3,10 @@ Contributors: TigrouMeow
 Tags: lightroom, sync, export, image, manager
 Donate link: https://www.patreon.com/meowapps
 License: GPLv3
-Requires at least: 6.0
+Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 6.6.4
+Stable tag: 6.6.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -36,7 +36,7 @@ You are using a certain photo everywhere but you now have a better one? From Lig
 
 === Support for Themes and Plugins ===
 
-If you are using specific gallery plugins or photography themes, Photo Engine can bring all the power of Lightroom to them, magically, seamlessly. You will be free to choose the theme or gallery plugin you like the best and even switch between them. Photo Engine has a built-in extensions system so that you can extend it easily and support specific themes and plugins. A powerful extension called "Post Types" is already included and probably does everything you need. More information about it here: [Post Types Extension](https://meowapps.com/wplr-sync/tutorial/).
+If you are using specific gallery plugins or photography themes, Photo Engine can bring all the power of Lightroom to them, magically, seamlessly. You will be free to choose the theme or gallery plugin you like the best and even switch between them. With the Mappings (in the settings), your collections become posts, pages, or items of your portfolio, with their photos, and your folders and keywords become categories or tags. They can write the galleries the way your theme expects them. Photo Engine can also be extended by other plugins, to support more specific themes and plugins.
 
 === API & External Apps ===
 
@@ -64,6 +64,24 @@ Replace all the files. Nothing else to do.
 Official FAQ is [here](https://meowapps.com/wplr-sync/issues/).
 
 == Changelog ==
+
+= 6.6.5 (2026/12/23) =
+* Fix: Security: The QR code is now drawn locally, so the site address and its API token are no longer sent to an outside service.
+* Fix: Security: Moved the debug log to a secret address, limited Resync, Reset, Clean and Repair to users with settings access, and removed the settings from the admin page source.
+* Add: Mappings: create posts, pages, categories and tags from Lightroom collections, folders and keywords, with a live example (from Theme Assistant, existing mappings kept).
+* Update: Organizer redesigned: all photos of a collection at once, drag and drop, big view with captions, undo, and new photos and titles appearing without reload.
+* Update: Collections redesigned in the Media Library and media windows, and they keep the order of the photos.
+* Update: Settings and header redesigned, with examples of what the options do.
+* Update: Organizer and collections in media windows are on by default on new sites.
+* Update: Minimum WordPress version raised to 6.2, and the old screens removed, whose scripts loaded on every admin page.
+* Update: Tidier dashboard, clear message when the error log can't be read, and links to the plugin's own page.
+* Fix: Deleting a photo, a collection or a folder could erase another image, all the ignored photos, or stop after 100 collections.
+* Fix: Dates of photos published again from Lightroom could be hours in the future.
+* Fix: Photos left a collection when dropped on it again, folders disappeared when moved inside themselves, and backslashes were lost in titles and captions.
+* Fix: Extensions: Reset and Lightroom deletions removed categories and tags still in use, Resync added photos before their collections, Reset left folders and keywords behind.
+* Fix: Keywords tab unlinked all keywords of a photo when only one was deleted.
+* Fix: Mappings: galleries called broken by the block editor, a post revision per photo, and missing tags, categories and parent pages from earlier syncs.
+* Fix: Publishing from Lightroom failed on new sites until Repair DB was clicked.
 
 = 6.6.4 (2026/12/12) =
 * Fix: Security: The Lightroom user info call now returns only the ID, login and display name instead of the whole user record.
@@ -414,131 +432,15 @@ Official FAQ is [here](https://meowapps.com/wplr-sync/issues/).
 * Fix: Better handling of the keywords from Lightroom to WordPress.
 * Info: Check for the latest LR Plugin 3.0.8 in the Meow Apps Store (https://store.meowapps.com/), keywords management has been improved.
 
-= 3.0.4 =
-* Update: Plugin now catches external PHP Errors (in other plugins) and send the debug to the LR Plugin. That should help a lot for debugging in case of issue.
-* Info: There are big changes about the licensing system and the new Meow Apps Store, please read this: https://meowapps.com/wplr-sync-3-store/. Don't hesitate to comment on that article with any thoughts you might have. Working hard to make everything more than perfect, for now and the future :)
-
-= 3.0.0 =
-* Add: Order photos within a collection.
-* Fix: HTTP Bearer for Public API and API on by default.
-* Fix: Better handling for manually deleted media in WP. Trash is now also disabled if media is synced.
-* Info: There is now an iPhone app for WP/LR Sync! Look for WP/LR in your Apple Store.
-
-= 2.7.3 =
-* Update: New version of RML and the extension.
-* Fix: Manual link/unlink issue.
-* Fix: There was an issue with the folders / collections when shown as filter in the Media Library.
-* Info: I need your help. I need to advertise and communicate about the plugin a bit more so if you know any blog, magazine or website that might be interested in talking about it, please let me know (https://meowapps.com/contact/). Thank you always for your support :)
-
-= 2.6.9 =
-* Update: Nicer UI, include the Meow Apps admin, let's see how it goes. It any issue, please contact me.
-* Fix: Little bug in the RML Extension.
-* Fix: The Extension for Real Media Library now works with the latest version of that plugin (version 2.8, thanks to Matthias). You can check about his plugin here: https://codecanyon.net/item/wp-real-media-library-media-categories-folders/13155134?ref=TigrouMeow.
-
-= 2.6.6 =
-* Add: Media Tools can list ignored photos in order to link them.
-* Add: Warnings in the case a certain option in W3 Total Cache is used (it does not work with WP/LR Sync).
-* Add: Additional features for developers (more to come soon).
-* Fix: Galleries weren't always updated by the Post Types extension if options were used in the shortcode.
-* Fix: In the admin, a CSS file couldn't be found. Wasn't a big issue, but still, it was not clean.
-* Fix: Extension for RML will not be loaded if the RML plugin is not active.
-* Add: In the Debugging Tools > Hierarchy, it is now possible to remove collections/folders. Useful when LR creates a collection/folder on the server and that the reply is not handled (in case of slow or cut connection).
-
-= 2.5.8 =
-* Fix: Broken pages in the admin of WP/LR Sync after code cleaning.
-* Fix: Avoid to break if the EXIF within the images is broken.
-* Update: Full support for Real Media Library. Please check the Extensions menu in WP/LR Sync.
-* Update: Removed the donation button in the screens.
-* Add: Post Type, mode added. "Array in Post Meta" let you use a post meta to update your galleries (now handle many more themes and plugins).
-* Fix: Post Type, handle removed Featured Image nicely by replacing it by an available one automatically.
-* Add: Options for theme developers using Post Types.
-* Add: Extension for Real Media Library. This extension is in beta.
-* Fix: Little issue with remove_taxonomy_from_posttype in Post Types.
-
-= 2.5.0 =
-* Add: Options for adding Keywords in the Media Library and sync them automatically.
-* Update: Display a message to the user if the Permalinks are not set (required for the REST protocol).
-* Fix: The Total Sync was failing after the new REST protocol was added. Should be okay now.
-* Update: Option "Accents in Filename" renamed to "Skip Sanitization" and the description was updated.
-* Add: New Option 'Media Date' to use the photo taken date instead of the upload date in the Media Library.
-* Add: New options 'Accents in Filename' to enable accents in filenames. By default, accents will be replaced by non-accented characters.
-* Add: Supports the REST protocol. Now the Lightroom plugin will have the choice to use either XML/RPC or REST as a protocol, which might remove a lot of XML/RPC related issues. You will need to use the newest version of the LR plugin, not available publicly yet (but soon).
-
-= 2.3.8 =
-* Update: Change the way a few things were called, and the description.
-* Fix: Post type extension was always created new post with the default category (called Uncategorized by default).
-* Fix: Unlink and Delete links in the Media Tools weren't working.
-* Add: Extension "Post Types" now supports two new options. First, is that keywords can be linked to a taxonomy. Second is that a post-type can be created either as publish or draft.
-* Update: Extension "Post Types" has more options. Now can sync with existing post in your post-type and term in your taxonomy. For example, you can link your LR collection to your already existing album/collection on WordPress. Same with the categories, folders, etc. I probably need to write a tutorial about this one day but for advanced users it will be easy to figure out.
-
-= 2.3.0 =
-* Added: New Extension! Called Post Types. Handle custom Post Types and Taxonomies (to support more themes and plugins). Plase try it out to sync your Collections and Folders/Sets. I write a little about this news here: https://meowapps.com/wplr-sync-post-types-extension/.
-* Fix: If plugin can't get the maximum size for http uploads, return a big value anyway (to avoid blocking users).
-* Fix: Logger Extension was failing on PHP 7.0.
-* Update: Headers now compliant with WP 4.4.
-* Fix: Keywords count for the Basic Posts extension now updates itself.
-* Fix: Basic Posts extension was still the old one for some reason.
-
-= 2.2.0 =
-* Add: Support for hierarchical keywords.
-* Fix: The Clean Database button was not working well on WP MultiSite.
-* Update: Basic Posts extension is not so basic anymore. Added categories (based on LR collections) and keywords.
-* Info: Basic Posts is becoming a very good example of the power of those extensions. I will improve depending on your requests :)
-* Info: A new version of the plugin for LR is required (2.2.0) for this new hierarchical keywords support. Check https://meowapps.com.
-* Update: WP 4.3 support.
-* Info: There is a new version of the plugin for Lightroom since today (2015/08/20).
-* Info: Please update it to avoid the NOT_MEOWAPPS issue to appear in LR (which is fixed by log-off + log-on).
-
-= 2.0.0 =
-* Add: Collections support.
-* Add: Tags support for media.
-* Add: Many actions for other plugins and extensions to use.
-* Add: 3 internal extensions added: Basic Posts, Basic Galleries and Logging.
-* Update: Bigger menu for WP/LR Sync, everything has been re-organized.
-* Update: Debugging Tools for WP/LR Sync now accessible through an option.
-* Fix: Multisite is now supported.
-* Info: That's a BIG update. Everything has been tested. You can update it already. The plugin for Lightroom will follow. Many information are available on https://meowapps.com/wplr-sync. Also just wrote a post about this news, please read it here: https://meowapps.com/wplr-sync-2-0/. Thank you!
-
-= 1.3.6 =
-* Fix: Issue with rights on uploaded files.
-* Fix: Multilanguage support issue with un-links detection (not a major bug).
-* Change: The temporary directory has been changed to avoid issues.
-* Fix: Presync support for HVVM.
-* Fix: Handle broken databases nicely and period of time when the plugin is turned off (and changes are made).
-* Fix: Plugin keeps its own DB table clean.
-* Add: Presync. PHP settings are sent to LR to prevent errors.
-* Add: Update the empty WP metadata with the LR data.
-* Fix: Change on how temporary files are created (to support HHVM).
-
-= 1.2.0 =
-* Add: Additional features to support WPML Media.
-* Update: Switch Photos module enabled in LR.
-* Add: Compatibility with WPML Media (translation plugin for the media images).
-* Info: WPML Media needs to change something on their side for full support. Please check this post: https://meowapps.com/wpml-media-and-wplr-sync/.
-* Add: Ignore button.
-* Add: Post attachment information and showing the titles of post and media when hovering the links.
-* Fix: When linking a media, the page doesn't scroll up annoyingly to the top anymore.
-* Add: Handlers of new module in the LR plugin (module to switch photos).
-* Info: In preparation of the future release of the LR plugin (1.2).
-
-= 0.8 =
-* Fix: Duplicate files are now all deleted on WP when the LR photo is removed (against only the first one before).
-* Info: Minor and major number of the most current version between the WP and LR plugins will always match from now.
-* Add: Undo function available.
-* Fix: Many WP images linked to same LR image? They now all update, instead of only the first one previously.
-* Fix: Title was not being updated properly during sync.
-* Add: Dashboard for WPLR.
-* Update: Better sync/link management through the Media Manager.
-* Add: Handles metadata.
-* Fix: XML/RPC Sync.
-
-= 0.1 =
-* First release.
+For older releases, see [changelog.txt](https://plugins.svn.wordpress.org/wplr-sync/trunk/changelog.txt).
 
 == Screenshots ==
 
-1. Photo Engine Publish Service in Lightroom
-2. Synchronized files in the Media Library
-2. Publish Service Settings
-3. Total Synchronization Module
-4. Advanced Tab in Total Synchronization
+1. The Organizer: all your photos in folders and collections, whether they come from Lightroom or were added on your site.
+2. The home of the Organizer: what just arrived from Lightroom, then all your collections with their covers.
+3. Open a photo big to check it, and write its title, caption and alternative text right there.
+4. Select a few photos, and drag them to a collection of your site. A photo can be in as many collections as you like.
+5. Your collections are in the media windows of WordPress too: pick one, and put all its photos in a gallery.
+6. Mappings: the collections you publish from Lightroom become pages, posts or items of your portfolio, with a live example.
+7. Keywords come from Lightroom with your photos, and each one can be a gallery which is always up to date.
+8. In Lightroom, with the WP/LR Sync plugin: put your photos in collections, and publish them to your site.

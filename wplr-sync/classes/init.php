@@ -102,3 +102,26 @@ require_once(WPLR_SYNC_PATH . '/common/helpers.php');
 
 global $wplr;
 $wplr = new Meow_WPLR_Sync_Core();
+
+// A new site needs its tables before the first request of Lightroom (handled later, on the same hook). They used
+// to be created only by Repair DB. This looks once per site, and never touches the tables which already exist.
+add_action('init', function () {
+  global $wpdb, $wplr;
+  if (get_option('wplr_tables_created')) {
+    return;
+  }
+  update_option('wplr_tables_created', true);
+  $tables = ['lrsync', 'lrsync_collections', 'lrsync_relations', 'lrsync_meta'];
+  $missing = array_filter($tables, function ($table) use ($wpdb, $wplr) {
+    return !$wplr->has_db_table($wpdb->prefix . $table);
+  });
+  if (empty($missing)) {
+    return;
+  }
+  meow_wplrsync_activate();
+  if (count($missing) === count($tables)) {
+    // Only for the new sites, the others keep what they have: add_option() never replaces a choice already made.
+    add_option('wplr_media_organizer', true);
+    add_option('wplr_media_modals', true);
+  }
+}, 5);

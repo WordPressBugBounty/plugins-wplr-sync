@@ -16,46 +16,19 @@ class Meow_WPLR_Sync_Admin extends MeowKit_WPLR_Admin {
 				add_action( 'admin_menu', array( $this, 'admin_menu' ) );
 			}
 
-			add_filter( 'wplr_meowapps_is_registered', array( $this, '' ) );
-			add_filter( 'media_row_actions', array( $this, 'media_row_actions' ), 10, 2 );
 			add_action( 'wp_ajax_wplrsync_generate_auth_token', array ( $this, 'ajax_generate_auth_token' ) );
-			add_action( 'wp_ajax_wplrsync_link', array( $wplr, 'wplrsync_link' ) );
-			add_action( 'wp_ajax_wplrsync_unlink', array( $wplr, 'wplrsync_unlink' ) );
-			add_action( 'wp_ajax_wplrsync_clean', array( $this, 'wplrsync_clean' ) );
-			add_action( 'wp_ajax_wplrsync_extensions_reset', array( $this, 'wplrsync_extensions_reset' ) );
-			add_action( 'wp_ajax_wplrsync_extensions_init', array( $this, 'wplrsync_extensions_init' ) );
-			add_action( 'wp_ajax_wplrsync_extensions_query', array( $this, 'wplrsync_extensions_query' ) );
 			add_action( 'add_meta_boxes', array( $this, 'add_format_warning_metabox' ) );
-			//if ( get_option( 'wplr_library_show_hierarchy', 'none' ) !== 'none' ) {
-				$wplr_medialib = new Meow_WPLR_Sync_Explorer();
-			//}
-			// Load the scripts only if they are needed by the current screen
-			$uri = $_SERVER['REQUEST_URI'];
-			$page = isset( $_GET["page"] ) ? $_GET["page"] : null;
-			$is_media_library = preg_match( '/wp\-admin\/upload\.php/', $uri );
-			$is_wplr_sync_screen = in_array( $page, [ 'wplr_sync_settings', 'wplr_sync_dashboard' ] );
-			$is_meowapps_dashboard = $page === 'meowapps-main-menu';
-			//if ( $is_meowapps_dashboard || $is_wplr_sync_screen || $is_media_library ) {
-				add_action( 'admin_enqueue_scripts', array( $this, 'admin_enqueue_scripts' ) );
-			//}
-		}
-	}
-
-	private function wp_ajax_auth_check( $action ) {
-		$nonce = apply_filters( 'wplr_sync_ajax_nonce', check_ajax_referer( $action ) );
-		if ( !$nonce ) {
-			wp_send_json_error( 'Invalid nonce' );
-		}
-
-		$user_can = apply_filters( 'wplr_sync_ajax_user_can', current_user_can( 'manage_options' ) );
-		if ( !$user_can ) {
-			wp_send_json_error( 'You do not have sufficient permissions to perform this action.' );
+			new Meow_WPLR_Sync_Explorer( $wplr );
+			add_action( 'admin_enqueue_scripts', array( $this, 'admin_enqueue_scripts' ) );
 		}
 	}
 
 	function admin_enqueue_scripts() {
+		$page = $_GET['page'] ?? null;
+		if ( !in_array( $page, array( 'wplr_sync_settings', 'wplr_sync_dashboard', 'meowapps-main-menu' ), true ) ) {
+			return;
+		}
 
-		// Load the scripts
 		// Both bundles share one version, so it follows whichever changed last: a change that only
 		// touches the vendor bundle (NekoUI) would otherwise keep its old copy in the browser cache.
 		$bundles = array_filter( array( WPLR_SYNC_PATH . '/app/index.js', WPLR_SYNC_PATH . '/app/vendor.js' ), 'file_exists' );
@@ -69,19 +42,13 @@ class Meow_WPLR_Sync_Admin extends MeowKit_WPLR_Admin {
 		wp_set_script_translations( 'pEngine', 'wplr-sync' );
 		wp_enqueue_script('pEngine' );
 
-		// Load the fonts
-		wp_register_style( 'meow-neko-ui-lato-font', '//fonts.googleapis.com/css2?family=Lato:wght@100;300;400;700;900&display=swap');
-		wp_enqueue_style( 'meow-neko-ui-lato-font' );
-
 		global $wplr;
-		$screen = get_current_screen();
-		$collections = $wplr->read_collections_recursively();
-
-		// Localize and options
-		$col_id = isset($_GET['col_id']) ? (int)$_GET['col_id'] : 0;
-		wp_localize_script( 'pEngine', 'pEngine', array_merge( [
+		// Never the options in here: any user can read the source of an admin page, and they contain the tokens.
+		wp_localize_script( 'pEngine', 'pEngine', [
 			'api_url' => rest_url( 'wplr-sync/v1' ),
 			'rest_url' => rest_url(),
+			'home_url' => home_url(),
+			'admin_url' => admin_url(),
 			'plugin_url' => WPLR_SYNC_URL,
 			'prefix' => WPLR_SYNC_PREFIX,
 			'domain' => WPLR_SYNC_DOMAIN,
@@ -90,12 +57,8 @@ class Meow_WPLR_Sync_Admin extends MeowKit_WPLR_Admin {
 			'version_info' => apply_filters( WPLR_SYNC_PREFIX . '_meowapps_version_info', null ),
 			'is_registered' => true,
 			'rest_nonce' => wp_create_nonce( 'wp_rest' ),
-			'hierarchy' => $collections,
-			'isMediaLibrary' => $screen->base === 'upload',
-			'col_id' => $col_id,
-			'media_library' => get_option( 'wplr_media_library' ),
-			'media_modals' => get_option( 'wplr_media_modals' ),
-		], $this->get_all_options() ) );
+			'can_settings' => current_user_can( 'manage_options' ) && $wplr->can_access_settings(),
+		] );
 	}
 
 	function is_registered() {
@@ -126,6 +89,7 @@ class Meow_WPLR_Sync_Admin extends MeowKit_WPLR_Admin {
 			'sync_keywords_options' => [],
 			'troubles_issues' => [],
 			'extensions' => [],
+			'wplr_mappings_enabled' => false,
 			'wplr_media_organizer' => false,
 			'wplr_media_library' => false,
 			'wplr_media_modals' => false,
@@ -177,6 +141,8 @@ class Meow_WPLR_Sync_Admin extends MeowKit_WPLR_Admin {
 	}
 
 	function get_all_options() {
+		global $wplr;
+
 		// sync_keywords_options
 		$taxonomies = get_object_taxonomies( 'attachment' );
 		array_unshift( $taxonomies, "" );
@@ -223,6 +189,7 @@ class Meow_WPLR_Sync_Admin extends MeowKit_WPLR_Admin {
 				$current_options[$option] = get_option( $option, $default );
 			}
 		}
+		$current_options['wplr_log_url'] = $wplr->get_log_url();
 		return $current_options;
 	}
 
@@ -311,47 +278,7 @@ class Meow_WPLR_Sync_Admin extends MeowKit_WPLR_Admin {
 		wp_send_json_success( array ( 'newToken' => $token ) );
 	}
 
-	function common_url( $file ) {
-		return plugin_dir_url( __FILE__ ) . ( '\/common\/' . $file );
-	}
-
-	function media_row_actions( $actions, $post ) {
-		global $current_screen;
-		if ( 'upload' != $current_screen->id ) {
-			return $actions;
-		}
-		global $wpdb;
-		$table_name = $wpdb->prefix . "lrsync";
-		$res = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $table_name WHERE wp_id = %d", $post->ID ) );
-		if ( !empty( $res ) && isset( $actions['trash'] ) )
-			$actions['trash'] = "Trash";
-		return $actions;
-	}
-
 	function admin_menu() {
-		$hide_extensions = get_option( 'wplr_hide_extensions' ) && !get_option( 'wplr_debugging_enabled' );
-
-		// -- Debugging
-		add_settings_section( 'wplr_settings_debug', null, null, 'wplr-settings-menu-debug' );
-		add_settings_field( 'wplr_debugging_enabled', __( 'Debugging', 'wplr-sync' ),
-			array( $this, 'admin_debugging_callback' ),'wplr-settings-menu-debug', 'wplr_settings_debug',
-			array( "Enable" ) );
-		add_settings_field( 'wplr_catch_errors', __( 'Catch Errors', 'wplr-sync' ),
-			array( $this, 'admin_catch_errors_callback' ),'wplr-settings-menu-debug', 'wplr_settings_debug',
-			array( "Enable" ) );
-		add_settings_field( 'wplr_check_same_file', __( 'Avoid Double Processing', 'wplr-sync' ),
-			array( $this, 'admin_check_same_file_callback' ),'wplr-settings-menu-debug', 'wplr_settings_debug',
-			array( "Enable (BETA)" ) );
-		add_settings_field( 'wplr_debuglogs', __( 'Advanced Logs', 'wplr-sync' ),
-			array( $this, 'admin_debuglogs_callback' ), 'wplr-settings-menu-debug', 'wplr_settings_debug',
-			array( "Enable" ) );
-		register_setting( 'wplr-settings-debug', 'wplr_library_show_hierarchy' );
-		register_setting( 'wplr-settings-debug', 'wplr_debuglogs' );
-		register_setting( 'wplr-settings-debug', 'wplr_catch_errors' );
-		register_setting( 'wplr-settings-debug', 'wplr_debugging_enabled' );
-		register_setting( 'wplr-settings-debug', 'wplr_check_same_file' );
-		register_setting( 'wplr-settings-debug', 'wplr_public_api' );
-
 		add_submenu_page( 'meowapps-main-menu', 'Photo Engine', 'Photo Engine', 'manage_options',
 			'wplr_sync_settings', array( $this, 'admin_settings' ) );
 
@@ -365,187 +292,6 @@ class Meow_WPLR_Sync_Admin extends MeowKit_WPLR_Admin {
 
 	function admin_settings() {
 		echo '<div id="wplr-sync-admin-settings"></div>';
-	}
-
-	/*
-		OPTIONS
-	*/
-
-	function wplrsync_clean() {
-		$this->wp_ajax_auth_check( 'wp_ajax_wplrsync_clean' );
-
-		global $wpdb;
-		$tbl_m = $wpdb->prefix . 'lrsync';
-		$tbl_r = $wpdb->prefix . 'lrsync_relations';
-		$tbl_c = $wpdb->prefix . 'lrsync_collections';
-		$tbl_mt = $wpdb->prefix . 'lrsync_meta';
-		try {
-			do_action( 'wplr_clean' );
-			$wpdb->query( "DELETE FROM $tbl_m WHERE wp_id NOT IN (SELECT ID FROM $wpdb->posts WHERE post_type = 'attachment')" );
-			$wpdb->query( "DELETE FROM $tbl_r WHERE wp_id NOT IN (SELECT ID FROM $wpdb->posts WHERE post_type = 'attachment')" );
-			$wpdb->query( "DELETE FROM $tbl_r WHERE wp_col_id NOT IN (SELECT wp_col_id FROM $tbl_c)" );
-			$wpdb->query( "DELETE FROM $tbl_mt WHERE name = 'media_tag' AND id NOT IN (SELECT ID FROM $wpdb->posts WHERE post_type = 'attachment')" );
-			echo json_encode( array( 'success' => true ) );
-		}
-		catch ( Exception $e ) {
-			error_log( print_r( $e, true ) );
-			echo json_encode( array( 'success' => false, 'message' => "An exception was caught and written in the PHP error logs." ) );
-		}
-		die();
-	}
-
-
-
-	function wplrsync_extensions_reset() {
-		$this->wp_ajax_auth_check( 'wp_ajax_wplrsync_extensions_reset' );
-
-		try {
-			do_action( 'wplr_reset' );
-			wp_send_json_success();
-		} catch ( Exception $e ) {
-			error_log( print_r( $e, true ) );
-			wp_send_json_error( 'An exception was caught and written in the PHP error logs.' );
-		}
-	}
-
-	function wplrsync_extensions_query() {
-		$this->wp_ajax_auth_check( 'wp_ajax_wplrsync_extensions_query' );
-
-		try {
-			global $wplr;
-			$task = $_POST['task'];
-			if ( $task['action'] == 'add_collection' ) {
-				if ( $task['is_folder'] )
-					do_action( 'wplr_create_folder', (int)$task['wp_col_id'], (int)$task['wp_folder_id'], array( 'name' => $task['name'] ) );
-				else
-					do_action( 'wplr_create_collection', (int)$task['wp_col_id'], (int)$task['wp_folder_id'], array( 'name' => $task['name'] ) );
-			}
-			else if ( $task['action'] == 'remove_collection' ) {
-				if ( $task['is_folder'] )
-					do_action( 'wplr_remove_folder', (int)$task['wp_col_id'] );
-				else
-					do_action( 'wplr_remove_collection', (int)$task['wp_col_id'] );
-			}
-			else if ( $task['action'] == 'add_media' )
-				do_action( 'wplr_add_media_to_collection', (int)$task['wp_id'], (int)$task['wp_col_id'] );
-			else if ( $task['action'] == 'remove_media' )
-				do_action( 'wplr_remove_media_from_collection', (int)$task['wp_id'], (int)$task['wp_col_id'] );
-			else if ( $task['action'] == 'add_tag' ) {
-				$pTagParent = $wplr->get_meta( 'tag_parent', (int)$task['id'] );
-				do_action( 'wplr_add_tag', (int)$task['id'], $task['name'], $pTagParent );
-			}
-			else if ( $task['action'] == 'remove_tag' )
-				do_action( 'wplr_remove_tag', (int)$task['id'] );
-			else if ( $task['action'] == 'update_tag' )
-				do_action( 'wplr_update_tag', (int)$task['id'], $task['name'], (int)$task['parent'] );
-			else if ( $task['action'] == 'add_media_tag' )
-				do_action( 'wplr_add_media_tag', (int)$task['wp_id'], (int)$task['id'] );
-			else if ( $task['action'] == 'remove_media_tag' )
-				do_action( 'wplr_remove_media_tag', (int)$task['wp_id'], (int)$task['id'] );
-
-			echo json_encode( array( 'success' => true ) );
-		}
-		catch ( Exception $e ) {
-			error_log( print_r( $e, true ) );
-			echo json_encode( array( 'success' => false, 'message' => "An exception was caught and written in the PHP error logs." ) );
-		}
-		die();
-	}
-
-	function wplrsync_extensions_init() {
-		$this->wp_ajax_auth_check( 'wp_ajax_wplrsync_extensions_init' );
-
-		global $wpdb, $wplr;
-		$isRemoval = isset( $_POST['isRemoval'] ) && $_POST['isRemoval'] == 1;
-		$tbl_m = $wpdb->prefix . 'lrsync';
-		$tbl_r = $wpdb->prefix . 'lrsync_relations';
-		$tbl_t = $wpdb->prefix . 'lrsync_meta';
-
-		$tasks = array();
-
-		// Tags
-		$tags = $wpdb->get_results( $wpdb->prepare( "SELECT id as id, value as name FROM $tbl_t WHERE name = %s", 'tag_name' ), ARRAY_A );
-		foreach ( $tags as $tag )
-			array_push( $tasks, array_merge( array( 'action' => $isRemoval ? 'remove_tag' : 'add_tag' ), $tag ) );
-
-		// Tag's Parents
-		if ( !$isRemoval ) {
-			$tags = $wpdb->get_results( $wpdb->prepare( "SELECT m1.id as id, m1.value as name, m2.value as parent
-				FROM $tbl_t m1
-				JOIN $tbl_t m2 ON m2.id = m1.id AND m2.name = %s
-				WHERE m1.name = %s", 'tag_parent', 'tag_name' ), ARRAY_A );
-
-			foreach ( $tags as $tag )
-				array_push( $tasks, array_merge( array( 'action' => 'update_tag' ), $tag ) );
-		}
-
-		// Collections
-		$collections = $wplr->read_collections_recursively( null, array(), $isRemoval );
-		$tasks = array_merge( $tasks, $collections );
-
-		// Photos
-		foreach ( $collections as $c ) {
-			if ( !$c['is_folder'] ) {
-				$photos = $wpdb->get_results( $wpdb->prepare( "SELECT wp_id, wp_col_id, sort FROM $tbl_r WHERE wp_col_id = %d ORDER BY sort", $c['wp_col_id'] ), ARRAY_A );
-				foreach ( $photos as $p )
-					array_push( $tasks, array_merge( array( 'action' => $isRemoval ? 'remove_media' : 'add_media' ), $p ) );
-			}
-		};
-
-		// Media Tags
-		$tags = $wpdb->get_results( $wpdb->prepare( "
-			SELECT id as wp_id, value as id
-			FROM $tbl_t
-			WHERE name = %s", 'media_tag' ), ARRAY_A );
-		foreach ( $tags as $tag )
-			array_push( $tasks, array_merge( array( 'action' => $isRemoval ? 'remove_media_tag' : 'add_media_tag' ), $tag ) );
-		echo json_encode( array( 'success' => true, 'data' => $isRemoval ? $tasks : array_reverse( $tasks ) ) );
-		die();
-	}
-
-	function admin_debugging_callback( $args ) {
-		$html = '<input type="checkbox" id="wplr_debugging_enabled" name="wplr_debugging_enabled" value="1" ' .
-			checked( 1, get_option( 'wplr_debugging_enabled' ), false ) . '/>';
-		$html .= '<label for="wplr_debugging_enabled"> '  . $args[0] . '</label><br>';
-		$html .= '<span class="description">' .
-			__( 'Add a Debugging menu in Photo Engine. For advanced users only.', 'wplr-sync' ) . '</span>';
-		echo $html;
-	}
-
-	function admin_catch_errors_callback( $args ) {
-		$html = '<input type="checkbox" id="wplr_catch_errors" name="wplr_catch_errors" value="1" ' .
-			checked( 1, get_option( 'wplr_catch_errors' ), false ) . '/>';
-		$html .= '<label for="wplr_catch_errors"> '  . $args[0] . '</label><br>';
-		$html .= '<span class="description">' .
-			__( 'Errors (from other plugins, themes, etc) happening during the Photo Engine process will be caught to avoid operations to fail.', 'wplr-sync' ) . '</span>';
-		echo $html;
-	}
-
-	function admin_check_same_file_callback( $args ) {
-		$html = '<input type="checkbox" id="wplr_check_same_file" name="wplr_check_same_file" value="1" ' .
-			checked( 1, get_option( 'wplr_check_same_file' ), false ) . '/>';
-		$html .= '<label for="wplr_check_same_file"> '  . $args[0] . '</label><br>';
-		$html .= '<span class="description">' .
-			__( 'Avoid processing if the new file is the same as the old one, to avoid thumbnails to be generated again, optimizers, etc.', 'wplr-sync' ) . '</span>';
-		echo $html;
-	}
-
-	function admin_debuglogs_callback( $args ) {
-		$clearlogs = isset ( $_GET[ 'clearlogs' ] ) ? $_GET[ 'clearlogs' ] : 0;
-		if ( $clearlogs ) {
-			if ( file_exists( plugin_dir_path( __FILE__ ) . '/wplr-sync.log' ) ) {
-				unlink( plugin_dir_path( __FILE__ ) . '/wplr-sync.log' );
-			}
-		}
-		$html = '<input type="checkbox" id="wplr_debuglogs" name="wplr_debuglogs" value="1" ' .
-			checked( 1, get_option( 'wplr_debuglogs' ), false ) . '/>';
-		$html .= '<label for="wplr_debuglogs"> '  . $args[0] . '</label><br>';
-		$html .= '<span class="description">' . __( 'Create an internal log file. For advanced users only.', 'wplr-sync' );
-		if ( file_exists( plugin_dir_path( __FILE__ ) . '/wplr-sync.log' ) ) {
-			$html .= sprintf( __( '<br />The <a target="_blank" href="%s/wplr-sync.log">log file</a> is available. You can also <a href="?page=wplr-main-menu&clearlogs=true">clear</a> it.', 'wplr-sync' ), plugin_dir_url( __FILE__ ) );
-		}
-		$html .= '</span>';
-		echo $html;
 	}
 
 	function display_hierarchy( $action ) {

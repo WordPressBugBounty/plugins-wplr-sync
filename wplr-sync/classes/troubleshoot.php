@@ -40,7 +40,7 @@ class Meow_WPLR_Sync_Troubleshoot {
 
 	public function wordfence( $issues ) {
 		if ( class_exists( 'wordfence' ) ) {
-			array_push( $issues, __( 'WordFence firewall usually prevents requests from Lightroom. Have a look a the section about how to handle this issue <a target="_blank" href="https://meowapps.com/wplr-sync-debug/">here</a>.', 'wplr-sync' ) );
+			array_push( $issues, __( 'WordFence firewall usually prevents requests from Lightroom. Have a look at the section about how to handle this issue <a target="_blank" href="https://meowapps.com/wplr-sync-debug/">here</a>.', 'wplr-sync' ) );
 		}
 		return $issues;
 	}

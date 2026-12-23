@@ -4,8 +4,7 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
 
   class MeowKit_WPLR_Admin {
     public static $loaded = false;
-    public static $version = '5.1';
-    public static $admin_version = '5.5';
+    public static $admin_version = '5.6';
     public static $network_license_modal_added = false;
     public static $network_license_plugins = [];
 
@@ -474,15 +473,18 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
     /**
      * Tagged link to the store, so a click on "Get the Pro Version" shows up in the sale's
      * attribution (utm_* are saved on each order) instead of arriving as an anonymous visit.
+     * It opens the plugin's own page: on the homepage, 3 in 10 never found their plugin (2026-12).
      */
     public function pro_url( $medium ) {
       $slug = basename( dirname( $this->mainfile ) );
       $slug = preg_replace( '/-pro$/', '', $slug );
+      // The add-ons only have a store page.
+      $page = strpos( $slug, 'mwai-' ) === 0 ? 'products/' . $slug : $slug;
       return add_query_arg( [
         'utm_source'   => $slug,
         'utm_medium'   => $medium,
         'utm_campaign' => 'get-pro',
-      ], 'https://meowapps.com/' );
+      ], 'https://meowapps.com/' . $page . '/' );
     }
 
     public function nice_name_from_file( $file ) {
@@ -977,7 +979,7 @@ if ( !class_exists( 'MeowKit_WPLR_Admin' ) ) {
       return sprintf(
         // translators: %1$s is the version of the interface; %2$s is a file path.
         __( 'Thanks for using <a href="https://meowapps.com">Meow Apps</a>! This is the Meow Admin %1$s <br /><i>Loaded from %2$s </i>', 'wplr-sync' ),
-        MeowKit_WPLR_Admin::$version,
+        MeowKit_WPLR_Admin::$admin_version,
         __FILE__
       );
     }

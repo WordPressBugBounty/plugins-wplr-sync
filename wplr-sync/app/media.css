@@ -1,0 +1,432 @@
+/*
+ * The folders and collections in the Media Library of WordPress, and in the windows which open to choose photos.
+ * The colors are the ones of WordPress, with the color scheme of the user.
+ */
+
+.wplr-tree {
+	--wplr-accent: var(--wp-admin-theme-color, #2271b1);
+	--wplr-accent-soft: rgba(var(--wp-admin-theme-color--rgb, 34, 113, 177), .1);
+	--wplr-ink: #1e1e1e;
+	--wplr-soft: #50575e;
+	--wplr-faint: #757575;
+	--wplr-line: #dcdcde;
+	--wplr-blank: #d5d5d8;
+	display: none;
+	box-sizing: border-box;
+	color: var(--wplr-ink);
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+.wplr-tree *,
+.wplr-tree *::before {
+	box-sizing: border-box;
+}
+
+.wplr-rows {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	padding: 8px;
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	scrollbar-color: transparent transparent;
+}
+
+.wplr-rows:hover,
+.wplr-rows:focus-within {
+	scrollbar-color: #c3c4c7 transparent;
+}
+
+.wplr-section {
+	padding: 18px 8px 5px;
+	color: var(--wplr-soft);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.wplr-tree a.wplr-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 32px;
+	padding: 0 8px;
+	padding-inline-start: calc(8px + var(--level, 0) * 16px);
+	border-radius: 4px;
+	color: var(--wplr-ink);
+	text-decoration: none;
+	cursor: pointer;
+	user-select: none;
+	transition: background-color .1s;
+}
+
+.wplr-tree a.wplr-row:hover {
+	background: rgba(0, 0, 0, .05);
+}
+
+.wplr-tree a.wplr-row:focus {
+	outline: 0;
+	box-shadow: none;
+}
+
+.wplr-tree a.wplr-row:focus-visible {
+	outline: 2px solid var(--wplr-accent);
+	outline-offset: -2px;
+}
+
+.wplr-tree a.wplr-row.is-current {
+	background: var(--wplr-accent-soft);
+	color: var(--wplr-accent);
+	font-weight: 600;
+}
+
+.wplr-row > svg {
+	flex: none;
+	opacity: .75;
+}
+
+.wplr-toggle {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 18px;
+	height: 28px;
+	margin: 0 -6px;
+	opacity: .6;
+}
+
+.wplr-toggle:hover {
+	opacity: 1;
+}
+
+.wplr-toggle svg {
+	transition: transform .15s ease-out;
+}
+
+.rtl .wplr-toggle svg {
+	transform: rotate(180deg);
+}
+
+.wplr-toggle.is-open svg {
+	transform: rotate(90deg);
+}
+
+.wplr-cover {
+	flex: none;
+	width: 22px;
+	height: 22px;
+	border-radius: 3px;
+	background: var(--wplr-blank);
+	object-fit: cover;
+}
+
+.wplr-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.wplr-count {
+	color: var(--wplr-faint);
+	font-size: 12px;
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+}
+
+.is-current .wplr-count {
+	color: inherit;
+	opacity: .8;
+}
+
+.wplr-tree .wplr-none {
+	margin: 0;
+	padding: 8px;
+	color: var(--wplr-soft);
+	font-size: 13px;
+}
+
+.wplr-find {
+	position: relative;
+	flex: none;
+	padding: 12px 8px 4px;
+}
+
+.wplr-find svg {
+	position: absolute;
+	inset-inline-start: 17px;
+	top: 21px;
+	color: var(--wplr-faint);
+	pointer-events: none;
+}
+
+.wplr-tree .wplr-find input[type="search"] {
+	width: 100%;
+	height: 32px;
+	min-height: 32px;
+	margin: 0;
+	padding: 0 8px;
+	padding-inline-start: 30px;
+	border: 1px solid #949494;
+	border-radius: 4px;
+	background: #fff;
+	color: var(--wplr-ink);
+	font-size: 13px;
+	line-height: normal;
+}
+
+.wplr-tree .wplr-find input[type="search"]:focus {
+	border-color: var(--wplr-accent);
+	box-shadow: 0 0 0 1px var(--wplr-accent);
+	outline: 2px solid transparent;
+}
+
+/* The filter: in the toolbar of the Media Library, next to the ones of WordPress. */
+
+.wplr-filter {
+	display: contents;
+}
+
+.upload-php select#wplr-collections {
+	max-width: 220px;
+}
+
+@media (max-width: 782px) {
+	.upload-php #posts-filter select#wplr-collections {
+		margin-top: 8px;
+	}
+}
+
+/* Where the photos come from, above them. */
+
+.wplr-place {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	color: #50575e;
+	font-size: 13px;
+}
+
+.wplr-place strong {
+	min-width: 0;
+	overflow: hidden;
+	color: #1e1e1e;
+	font-size: 14px;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.wplr-place span {
+	flex: none;
+}
+
+.wplr-place button,
+.wplr-place a {
+	flex: none;
+	margin-inline-start: auto;
+}
+
+/*
+ * The windows. The toolbar of WordPress has no room for one more filter, so ours is in a bar, above the photos. The
+ * tree replaces it when there is enough room, which depends on the window and on its menu, not only on the screen.
+ */
+
+.media-modal .wplr-browser {
+	--wplr-end: 300px;
+	--wplr-top: 72px;
+	container: wplr-browser / inline-size;
+}
+
+/* From here, WordPress makes the toolbar taller and the details narrower, then the details go over the photos. */
+@media only screen and (max-width: 900px) {
+	.media-modal .wplr-browser {
+		--wplr-end: 262px;
+		--wplr-top: 141px;
+	}
+}
+
+@media only screen and (max-width: 640px), screen and (max-height: 400px) {
+	.media-modal .wplr-browser {
+		--wplr-end: 0px;
+	}
+}
+
+.media-modal .wplr-browser.hide-sidebar {
+	--wplr-end: 0px;
+}
+
+.media-modal .wplr-place {
+	box-sizing: border-box;
+	height: 44px;
+	padding: 0 16px;
+	background: #fff;
+}
+
+.media-modal .wplr-place select#wplr-collections {
+	flex: 0 1 auto;
+	min-width: 0;
+	max-width: 260px;
+	margin: 0;
+	text-overflow: ellipsis;
+}
+
+.media-modal .wplr-place strong {
+	display: none;
+}
+
+/*
+ * With the infinite scrolling (the default of WordPress since 7.1), the photos are positioned by themselves, and the
+ * bar as well. Without it, they scroll with what is around them, and the bar sticks to the top.
+ */
+.media-modal .wplr-browser:not(.has-load-more) .wplr-place {
+	position: absolute;
+	top: var(--wplr-top);
+	inset-inline: 0 var(--wplr-end);
+}
+
+.media-modal .wplr-browser:not(.has-load-more) .wplr-place + .attachments,
+.media-modal .wplr-browser > .uploader-inline {
+	top: calc(var(--wplr-top) + 44px);
+}
+
+.media-modal .wplr-browser.has-load-more .attachments-wrapper {
+	top: var(--wplr-top);
+}
+
+.media-modal .wplr-browser.has-load-more .wplr-place {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+}
+
+@container wplr-browser (min-width: 1000px) {
+	.media-modal .wplr-has-tree > .wplr-tree {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		display: flex;
+		flex-direction: column;
+		width: 236px;
+		border-inline-end: 1px solid var(--wplr-line);
+		background: #f6f7f7;
+	}
+
+	.media-modal .wplr-has-tree > .media-toolbar,
+	.media-modal .wplr-has-tree > .uploader-inline,
+	.media-modal .wplr-has-tree.has-load-more > .attachments-wrapper,
+	.media-modal .wplr-has-tree:not(.has-load-more) .wplr-place,
+	.media-modal .wplr-has-tree:not(.has-load-more) .attachments {
+		inset-inline-start: 236px;
+	}
+
+	.media-modal .wplr-has-tree .wplr-place select#wplr-collections {
+		display: none;
+	}
+
+	.media-modal .wplr-has-tree .wplr-place strong {
+		display: block;
+	}
+
+	/* Everything is displayed: there is nothing to say. */
+	.media-modal .wplr-has-tree .wplr-place:not(:has(strong)) {
+		display: none;
+	}
+
+	.media-modal .wplr-has-tree:not(.has-load-more) .wplr-place:not(:has(strong)) + .attachments,
+	.media-modal .wplr-has-tree:not(:has(.wplr-place strong)) > .uploader-inline {
+		top: var(--wplr-top);
+	}
+}
+
+/* The Media Library: the tree stays on the screen, next to the grid or the list. */
+
+@media (min-width: 961px) {
+	.mode-grid .wplr-has-tree > .wplr-tree,
+	.wplr-has-tree #posts-filter > .wplr-tree {
+		position: sticky;
+		top: 40px;
+		float: left;
+		display: flex;
+		flex-direction: column;
+		width: 244px;
+		max-height: calc(100vh - 48px);
+		margin-inline-start: -8px;
+	}
+
+	.rtl .mode-grid .wplr-has-tree > .wplr-tree,
+	.rtl.wplr-has-tree #posts-filter > .wplr-tree {
+		float: right;
+	}
+
+	.mode-grid .wplr-has-tree > .attachments-wrapper,
+	.mode-grid .wplr-has-tree > .no-media,
+	.wplr-has-tree #posts-filter > .tablenav,
+	.wplr-has-tree #posts-filter > .wp-list-table {
+		clear: none;
+		width: calc(100% - 256px);
+		margin-inline-start: 256px;
+	}
+
+	.mode-grid .wplr-has-tree::after,
+	.wplr-has-tree #posts-filter::after {
+		content: "";
+		display: block;
+		clear: both;
+	}
+
+	/* What is around the grid would keep the tree from staying on the screen. */
+	.mode-grid .attachments-browser.wplr-has-tree,
+	.media-frame.mode-grid:has(.wplr-has-tree),
+	.media-frame.mode-grid:has(.wplr-has-tree) .media-frame-content {
+		overflow: visible;
+	}
+
+	.mode-grid .wplr-has-tree select#wplr-collections,
+	.wplr-has-tree #posts-filter select#wplr-collections {
+		display: none;
+	}
+}
+
+.mode-grid .wplr-place:not(:empty) {
+	min-height: 32px;
+	padding: 0 8px 8px;
+}
+
+/* The Lightroom column of the list. */
+
+.fixed .column-WPLRSync {
+	width: 12%;
+}
+
+.wplr-link .wplr-off {
+	color: #646970;
+}
+
+.wplr-link .row-actions .button-link {
+	font-size: 13px;
+}
+
+.wplr-link-field {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 4px;
+}
+
+.wplr-link-field input {
+	width: 84px;
+	min-height: 26px;
+	padding: 0 6px;
+	line-height: 24px;
+}
+
+.wplr-link .wplr-error {
+	margin: 4px 0 0;
+	color: #b32d2e;
+	font-size: 12px;
+}

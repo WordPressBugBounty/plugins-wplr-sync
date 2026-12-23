@@ -14,12 +14,9 @@ class Meow_WPLR_Sync_Core {
 		$this->is_rest = MeowKit_WPLR_Helpers::is_rest();
 		$this->is_cli = defined( 'WP_CLI' ) && WP_CLI;
 		add_action( 'delete_attachment', array( $this, 'delete_attachment' ) );
-		add_filter( 'manage_media_columns', array( $this, 'manage_media_columns' ) );
 		add_filter( 'shortcode_atts_gallery', array( $this, 'gallery_images_shortcode' ), 10, 3 );
 		add_filter( 'shortcode_atts_collection', array( $this, 'collection_images_shortcode' ), 10, 3 );
 		//add_filter( 'foogallery_shortcode_atts', array( $this, 'foogallery_shortcode' ), 10, 1 );
-		add_action( 'manage_media_custom_column', array( $this, 'manage_media_custom_column' ), 10, 2 );
-		add_action( 'admin_head', array( $this, 'admin_head' ), 10, 2 );
 		add_action( 'plugins_loaded', array( $this, 'plugins_loaded' ) );
 		add_action( 'init', array( $this, 'init' ) );
 		add_action( 'profile_update', array( $this, 'profile_update' ) );
@@ -189,6 +186,11 @@ class Meow_WPLR_Sync_Core {
 			new Meow_WPLR_Sync_UI( $this );
 		}
 
+		// Mappings (formerly the Theme Assistant plugin)
+		if ( get_option( 'wplr_mappings_enabled', false ) && !Meow_WPLR_Sync_Mappings::is_theme_assistant_active() ) {
+			new Meow_WPLR_Sync_Mappings( $this );
+		}
+
 		// APIs
 		new Meow_WPLR_Sync_API();
 		if ( get_option( "wplr_public_api", false ) ) {
@@ -230,26 +232,42 @@ class Meow_WPLR_Sync_Core {
 		CORE
 	*/
 
-	function log( $data, $force = false ) {
-		if ( !$force && !get_option( 'wplr_debuglogs', false ) )
+	function log( $data ) {
+		if ( !get_option( 'wplr_debuglogs', false ) ) {
 			return;
-		try {
-			if ( is_writable( dirname( __FILE__ ) ) ) {
-				$fh = fopen( trailingslashit( dirname( __FILE__ ) ) . 'wplr-sync.log', 'a' );
-				if ( ! $fh ) {
-					throw new Exception( 'Cannot open log file.' );
-				}
-				$date = date( "Y-m-d H:i:s" );
-				fwrite( $fh, "$date: {$data}\n" );
-				fclose( $fh );
-			}
-			else {
-				error_log( 'Cannot create or write the Photo Engine Logs.' );
-			}
 		}
-		catch ( Exception $e ) {
-			error_log( 'Cannot create or write the Photo Engine Logs: ' . $e->getMessage() );
+		$path = $this->get_log_path() ?? $this->create_log();
+		if ( @file_put_contents( $path, date( 'Y-m-d H:i:s' ) . ": {$data}\n", FILE_APPEND ) === false ) {
+			error_log( "Photo Engine: Could not write the log ($path)." );
 		}
+	}
+
+	private function get_log_path() {
+		$name = get_option( 'wplr_log_file' );
+		return $name ? trailingslashit( wp_upload_dir( null, false )['basedir'] ) . $name : null;
+	}
+
+	// The log contains the names of the users and of the files. It was in the folder of the plugin, at an address which
+	// was the same on every site: now nobody can guess it, and it only exists while the option is on.
+	private function create_log() {
+		if ( file_exists( __DIR__ . '/wplr-sync.log' ) ) {
+			@unlink( __DIR__ . '/wplr-sync.log' );
+		}
+		update_option( 'wplr_log_file', 'photo-engine-' . bin2hex( random_bytes( 10 ) ) . '.log', false );
+		return $this->get_log_path();
+	}
+
+	public function delete_log() {
+		$path = $this->get_log_path();
+		if ( $path && file_exists( $path ) ) {
+			@unlink( $path );
+		}
+		delete_option( 'wplr_log_file' );
+	}
+
+	public function get_log_url() {
+		$path = $this->get_log_path();
+		return $path && file_exists( $path ) ? trailingslashit( wp_upload_dir( null, false )['baseurl'] ) . basename( $path ) : null;
 	}
 
 	function profile_update( $user_id ) {
@@ -746,6 +764,11 @@ class Meow_WPLR_Sync_Core {
 		return $info;
 	}
 
+	// The dates are stored in the time of the site.
+	function to_timestamp( $date ) {
+		return empty( $date ) || strpos( $date, '0000' ) === 0 ? null : (int)get_gmt_from_date( $date, 'U' );
+	}
+
 	function get_sync_info_from_lr_id( $lr_id ) {
 		global $wpdb;
 		$table_name = $wpdb->prefix . "lrsync";
@@ -859,39 +882,34 @@ class Meow_WPLR_Sync_Core {
 	function get_keywords_hierarchy( $parent = null, $level = 0 ) {
 		global $wpdb;
 		$tbl_m = $wpdb->prefix . 'lrsync_meta';
-
-		$current = array();
-
-		if ( is_null( $parent ) )
-			$collections = $wpdb->get_results( "SELECT meta_id,
-				MAX(IF(`name` = 'tag_name', id, NULL)) id,
-				MAX(IF(`name` = 'tag_name', value, NULL)) name,
-				MAX(IF(`name` = 'tag_parent', value, NULL)) parent
-				FROM $tbl_m
-				WHERE name = 'tag_name' OR name = 'tag_parent'
-				GROUP BY id
-				HAVING parent IS NULL
-				ORDER BY id", OBJECT );
-		else {
-			$collections = $wpdb->get_results( $wpdb->prepare( "SELECT meta_id,
-				MAX(IF(`name` = 'tag_name', id, NULL)) id,
-				MAX(IF(`name` = 'tag_name', value, NULL)) name,
-				MAX(IF(`name` = 'tag_parent', value, NULL)) parent
-				FROM $tbl_m
-				WHERE name = 'tag_name' OR name = 'tag_parent'
-				GROUP BY id
-				HAVING parent = %d
-				ORDER BY id", $parent  ), OBJECT );
+		$keywords = $wpdb->get_results( "SELECT MAX(IF(`name` = 'tag_name', id, NULL)) id,
+			MAX(IF(`name` = 'tag_name', value, NULL)) name,
+			MAX(IF(`name` = 'tag_parent', value, NULL)) parent
+			FROM $tbl_m
+			WHERE name = 'tag_name' OR name = 'tag_parent'
+			GROUP BY id
+			ORDER BY id", OBJECT );
+		$counts = $wpdb->get_results( "SELECT m.value id, COUNT(*) total FROM $tbl_m m
+			INNER JOIN $wpdb->posts p ON p.ID = m.id
+			WHERE m.name = 'media_tag' GROUP BY m.value", OBJECT_K );
+		$children = array();
+		foreach ( $keywords as $keyword ) {
+			if ( $keyword->id ) {
+				$children[(int)$keyword->parent][] = $keyword;
+			}
 		}
-		foreach ( $collections as $c ) {
-			$photos_count = null;
-			$count = $wpdb->get_var( "SELECT COUNT(*) FROM $tbl_m WHERE name = 'media_tag' AND value = {$c->id}" );
+		return $this->nest_keywords( $children, $counts, (int)$parent, $level );
+	}
+
+	private function nest_keywords( $children, $counts, $parent, $level ) {
+		$current = array();
+		foreach ( $children[$parent] ?? array() as $keyword ) {
 			$current[] = array(
-				'id' => $c->id,
+				'id' => $keyword->id,
 				'level' => $level,
-				'name' => $c->name,
-				'count' => $count,
-				'children' => !empty( $c->id ) ? $this->get_keywords_hierarchy( $c->id, $level + 1 ) : array()
+				'name' => $keyword->name,
+				'count' => isset( $counts[$keyword->id] ) ? $counts[$keyword->id]->total : '0',
+				'children' => $this->nest_keywords( $children, $counts, (int)$keyword->id, $level + 1 )
 			);
 		}
 		return $current;
@@ -914,70 +932,74 @@ class Meow_WPLR_Sync_Core {
 		return $photos;
 	}
 
+	/**
+	 * The photo left this collection, in Lightroom or with the collection itself: its media is deleted, unless it is in another one.
+	 * Several media can be linked to the same photo. The ones which are not in this collection (an image used in a post,
+	 * for example) are left alone: they used to be deleted with it, or even instead of it.
+	 */
 	function delete_media( $lr_id, $wp_col_id = null ) {
 		global $wpdb;
-		$lrinfo = $this->get_sync_info_from_lr_id( $lr_id );
+		$tbl_lr = $wpdb->prefix . 'lrsync';
+		$tbl_r = $wpdb->prefix . 'lrsync_relations';
+		$is_in_a_collection = function( $wp_id ) use ( $wpdb, $tbl_r ) {
+			return $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $tbl_r WHERE wp_id = %d", $wp_id ) ) > 0;
+		};
 
-		if ( empty( $lrinfo ) ) {
+		// Every ignored media has 0 as Lightroom ID: "deleting 0" erased them all, wherever they were.
+		if ( (int)$lr_id < 1 ) {
+			return true;
+		}
+
+		$media = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT wp_id FROM $tbl_lr WHERE lr_id = %d ORDER BY id", $lr_id ) ) );
+		if ( !is_null( $wp_col_id ) ) {
+			$media = array_filter( $media, function( $wp_id ) use ( $wp_col_id ) { return $this->collection_contains( $wp_col_id, $wp_id ); } );
+		}
+		else if ( !empty( $media ) && $is_in_a_collection( $media[0] ) ) {
+			return true;
+		}
+		if ( empty( $media ) ) {
 			error_log( "Photo Engine: seems like this media doesn't exist or has been already removed ($lr_id)." );
 			return true;
 		}
 
-		// Remove media from collection
-		$this->remove_media_from_collection( $lrinfo->wp_id, $wp_col_id );
+		$deleted = 0;
+		$failed = 0;
+		foreach ( array_unique( $media ) as $wp_id ) {
+			$this->remove_media_from_collection( $wp_id, $wp_col_id );
+			if ( $is_in_a_collection( $wp_id ) ) {
+				continue;
+			}
+			// Every route ends here (REST, sync API, admin), so the check lives here: an Author
+			// could delete an admin's images through a gallery or a shared Lightroom ID (WPScan, 6.6.1).
+			if ( !current_user_can( 'delete_post', $wp_id ) ) {
+				continue;
+			}
+			if ( !wp_delete_attachment( $wp_id, true ) ) {
+				$failed++;
+				continue;
+			}
+			// Only this attachment's link: the other ones keep theirs.
+			$wpdb->query( $wpdb->prepare( "DELETE FROM $tbl_lr WHERE lr_id = %d AND wp_id = %d", $lr_id, $wp_id ) );
+			$deleted++;
 
-		// Delete media if it is not part of any collection
-		$tbl_r = $wpdb->prefix . 'lrsync_relations';
-		$left = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $tbl_r WHERE wp_id = %d", $lrinfo->wp_id ) );
-		if ( $left < 1 ) {
-			// Delete the media, it is not used anywhere
-			$table_name = $wpdb->prefix . "lrsync";
-			$sync_files = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $table_name WHERE lr_id = %d", $lr_id), OBJECT );
-			$delete_count = 0;
-			$skipped = 0;
-			foreach ( $sync_files as $sync ) {
-				// Every route ends here (REST, sync API, admin), so the check lives here: an Author
-				// could delete an admin's images through a gallery or a shared Lightroom ID (WPScan, 6.6.1).
-				if ( !current_user_can( 'delete_post', $sync->wp_id ) ) {
-					$skipped++;
-					continue;
-				}
-				if ( wp_delete_attachment( $sync->wp_id, true ) ) {
-					// Only this attachment's link: a skipped one keeps its own.
-					$wpdb->query( $wpdb->prepare( "DELETE FROM $table_name WHERE lr_id = %d AND wp_id = %d", $lr_id, $sync->wp_id ) );
-					$delete_count++;
-
-					//TODO: DELETE KEYWORDS
-					// Are the tags used by this Media now useless?
-					$keywords = $this->get_meta( 'media_tag', $sync->wp_id, true );
-					foreach ( $keywords as $keyword ) {
-						$results = $this->get_meta_from_value( 'media_tag', $keyword, true );
-						if ( count( $results ) < 1 ) {
-							$this->delete_keyword( $keyword );
-						}
-					}
-
+			//TODO: DELETE KEYWORDS
+			// Are the tags used by this Media now useless?
+			$keywords = $this->get_meta( 'media_tag', $wp_id, true );
+			foreach ( $keywords as $keyword ) {
+				$results = $this->get_meta_from_value( 'media_tag', $keyword, true );
+				if ( count( $results ) < 1 ) {
+					$this->delete_keyword( $keyword );
 				}
 			}
-			if ( count( $sync_files ) < 1 || ( $delete_count === 0 && $skipped === count( $sync_files ) ) ) {
-				// There were no files to remove, or none this user may delete
-				return true;
-			}
-			else if ( $delete_count > 0 ) {
-				// Files were removed
-				do_action( 'wplr_remove_media', (int)$lrinfo->wp_id );
-				return true;
-			}
-			else {
-				// Nothing was removed, strangely
-				$this->error = __( "The attachment could not be removed.", 'wplr-sync' );
-				return false;
-			}
+
+			do_action( 'wplr_remove_media', $wp_id );
 		}
-		else {
-			// Don't delete the media, it is used somewhere else
-			return true;
+
+		if ( $failed && !$deleted ) {
+			$this->error = __( "The attachment could not be removed.", 'wplr-sync' );
+			return false;
 		}
+		return true;
 	}
 
 	function delete_attachment( $wp_id ) {
@@ -1027,7 +1049,8 @@ class Meow_WPLR_Sync_Core {
 			return false;
 		}
 		// A Lightroom ID shared with someone else's media would let a later delete reach it (WPScan, 6.6.1).
-		$others = $wpdb->get_col( $wpdb->prepare( "SELECT wp_id FROM $table_name WHERE lr_id = %d AND wp_id <> %d", $lr_id, $wp_id ) );
+		// 0 isn't one: it's for the ignored media.
+		$others = (int)$lr_id < 1 ? array() : $wpdb->get_col( $wpdb->prepare( "SELECT wp_id FROM $table_name WHERE lr_id = %d AND wp_id <> %d", $lr_id, $wp_id ) );
 		foreach ( $others as $other ) {
 			if ( !current_user_can( 'edit_post', (int) $other ) ) {
 				$this->error = __( "This Lightroom ID is already linked to a media you can't edit.", 'wplr-sync' );
@@ -1117,6 +1140,12 @@ class Meow_WPLR_Sync_Core {
 	}
 
 	function delete_keyword( $lrTagId ) {
+		// The photos first: the term can only be deleted once nothing uses it.
+		$media = $this->get_meta_from_value( 'media_tag', $lrTagId, true );
+		foreach ( $media as $m ) {
+			$this->delete_meta( 'media_tag', $m, $lrTagId );
+			do_action( 'wplr_remove_media_tag', (int)$m, $lrTagId );
+		}
 		$this->delete_meta( 'tag_name', $lrTagId );
 		$this->delete_meta( 'tag_parent', $lrTagId );
 		do_action( 'wplr_remove_tag', (int)$lrTagId );
@@ -1125,11 +1154,6 @@ class Meow_WPLR_Sync_Core {
 			$kidName = $this->get_meta( 'tag_name', $kid );
 			$this->delete_meta( 'tag_parent', $kid );
 			do_action( 'wplr_update_tag', (int)$kid, $kidName, null );
-		}
-		$media = $this->get_meta_from_value( 'media_tag', $lrTagId, true );
-		foreach ( $media as $m ) {
-			$this->delete_meta( 'media_tag', $m );
-			do_action( 'wplr_remove_media_tag', (int)$m, $lrTagId );
 		}
 	}
 
@@ -1431,9 +1455,10 @@ class Meow_WPLR_Sync_Core {
 			}
 		}
 
+		// Never NOW(): the database often has another time zone than the site.
 		$wpdb->query( $wpdb->prepare( "UPDATE $table_name
-			SET lr_file = %s, lastsync = NOW()
-			WHERE lr_id = %d", $lrinfo->lr_file, $lrinfo->lr_id )
+			SET lr_file = %s, lastsync = %s
+			WHERE lr_id = %d", $lrinfo->lr_file, current_time( 'mysql' ), $lrinfo->lr_id )
 		);
 		
 		// * If we update the media by deleting the tags, we want to sync even if empty, to remove them
@@ -1528,7 +1553,7 @@ class Meow_WPLR_Sync_Core {
 			$this->error = sprintf( __( "The media was uploaded (ID %d) but the link could not be written in the database table %s. Please go in the 'Extension & Debug' tab of Photo Engine and click the 'Repair DB' button, then try again. Database error: %s", 'wplr-sync' ),
 				$wp_id, $tbl_wplr, empty( $wpdb->last_error ) ? __( "none reported", 'wplr-sync' ) : $wpdb->last_error );
 			error_log( "Photo Engine: " . $this->error );
-			$this->log( $this->error, true );
+			$this->log( $this->error );
 			return false;
 		}
 
@@ -1589,7 +1614,7 @@ class Meow_WPLR_Sync_Core {
 			$this->error = sprintf( __( "The media was uploaded but no link was found in the database table %s for the Lightroom ID %d, so the synchronization cannot be confirmed. Please make sure the table exists (go in the 'Extension & Debug' tab of Photo Engine and click the 'Repair DB' button) and that the database user can write into it. Database error: %s", 'wplr-sync' ),
 				$table_name, $lrinfo->lr_id, empty( $wpdb->last_error ) ? __( "none reported", 'wplr-sync' ) : $wpdb->last_error );
 			error_log( "Photo Engine: " . $this->error );
-			$this->log( $this->error, true );
+			$this->log( $this->error );
 			return false;
 		}
 
@@ -2164,6 +2189,7 @@ class Meow_WPLR_Sync_Core {
 			do_action( "wplr_remove_{$type}", (int)$wp_col_id );
 			$wpdb->query( $wpdb->prepare( "DELETE FROM $tbl_col WHERE wp_col_id = %d", $wp_col_id ) );
 		}
+		$this->currentdepth--;
 		return true;
 	}
 
@@ -2173,7 +2199,7 @@ class Meow_WPLR_Sync_Core {
 		$tbl_col = $wpdb->prefix . 'lrsync_collections';
 		$tbl_r = $wpdb->prefix . 'lrsync_relations';
 		$tbl_lr = $wpdb->prefix . 'lrsync';
-		$currentdepth = 0;
+		$this->currentdepth = 0;
 		$result = $this->delete_collection_recursively( $tbl_col, $tbl_r, $tbl_lr, $wp_col_id );
 		return $result;
 	}
@@ -2319,207 +2345,6 @@ class Meow_WPLR_Sync_Core {
 	}
 
 	/*****************************************************************************
-		MEDIA LIBRARY COLUMN
-	*****************************************************************************/
-
-	function html_for_media( $wpid, $sync = null ) {
-		$wpid = $this->wpml_original_id($wpid);
-		$html = "";
-		if ( !$sync ) {
-			$html .= "<div>" . __( "Unknown", 'wplr-sync' ) . "</div>";
-			$html .= "<div>
-			<small>LR ID:
-				<input type='text' class='wplr-sync-lrid-input wplrsync-link-" . $wpid . "'></input>
-				<span class='wplr-button' onclick='wplrsync_link($wpid)'>" . __( "Link", 'wplr-sync' ) . "</span>
-			</small></div>";
-		}
-		else {
-			if ( $sync->lr_id > 0 ) {
-				$html .= "<div style='color: #006EFF;'>" . __( "Enabled", 'wplr-sync' ) . "</div>";
-
-				if ( !strtotime( $sync->lastsync ) || $sync->lastsync == "0000-00-00 00:00:00" )
-					$html .= "<div style='color: #0BF;'><small>" . __( "Never synced.", 'wplr-sync' ) . "</small></div>";
-				else {
-					if ( date('Ymd') == date('Ymd', strtotime( $sync->lastsync ) ) ) {
-						$html .= "<div><small>" .
-							sprintf( __( "Synced at %s", 'wplr-sync' ), date("g:ia", strtotime( $sync->lastsync ) ) ) .
-							"</small></div>";
-					}
-					else {
-						$html .= "<div><small>" .
-							sprintf( __( "Synced at %s", 'wplr-sync' ), date("Y/m/d", strtotime( $sync->lastsync ) ) ) .
-							"</small></div>";
-					}
-				}
-				$html .= "<div><small>LR ID: " . $sync->lr_id . "</small></div>";
-			}
-			else if ( $sync->lr_id == 0 ) {
-				$html .= "<div style='color: gray;'>" . __( "Ignored", 'wplr-sync' ) . "</div>";
-			}
-			$html .= "<small><span class='wplr-link-undo' onclick='wplrsync_unlink($sync->lr_id, $wpid)'>" .
-				__( "(undo)", 'wplr-sync' ) .
-				"</span></small>";
-		}
-		return $html;
-	}
-
-	function wplrsync_unlink() {
-		$this->admin->wp_ajax_auth_check( 'wp_ajax_wplrsync_unlink' );
-		$this->wplrsync_ajax_link_unlink(true);
-	}
-
-	function wplrsync_link() {
-		$this->admin->wp_ajax_auth_check( 'wp_ajax_wplrsync_link' );
-		$this->wplrsync_ajax_link_unlink();
-	}
-
-	function wplrsync_ajax_link_unlink( $is_unlink = false ) {
-		if ( !current_user_can('upload_files') ) {
-			echo json_encode( array( 'success' => false, 'message' => "You do not have the roles to perform this action." ) );
-			die;
-		}
-		if ( !isset( $_POST['lr_id'] ) || $_POST['lr_id'] == "" || !isset( $_POST['wp_id'] ) || empty( $_POST['wp_id'] ) ) {
-			echo json_encode( array( 'success' => false, 'message' => "Some information is missing." ) );
-			die;
-		}
-
-		$lr_id = intval( $_POST['lr_id'] );
-		$wp_id = $this->wpml_original_id( intval( $_POST['wp_id'] ) );
-
-		$sync = null;
-		if ( $is_unlink ) {
-
-			if ( $this->unlink_media( $lr_id, $wp_id ) ) {
-				echo json_encode( array(
-					'success' => true,
-					'html' => $this->html_for_media( $wp_id, null )
-				) );
-			}
-			else {
-				echo json_encode( array(
-					'success' => false,
-					'message' => $this->error || "Unknown error."
-				) );
-			}
-		}
-		else {
-			$sync = $this->link_media( $lr_id, $wp_id );
-			if ( $sync ) {
-				echo json_encode( array(
-					'success' => true,
-					'html' => $this->html_for_media( $wp_id, $sync )
-				) );
-			}
-			else {
-				echo json_encode( array(
-					'success' => false,
-					'message' => $this->error || "Unknown error."
-				) );
-			}
-		}
-		die();
-	}
-
-	function admin_head() {
-		echo '
-			<style type="text/css">
-
-				.wplr-button {
-					background: #3E79BB;
-					color: white;
-					display: inline;
-					padding: 2px 8px;
-					text-transform: uppercase;
-					margin-left: 1px;
-					flex: 1;
-					text-align: center;
-				}
-
-				.wplr-button:hover {
-					cursor: pointer;
-					background: #5D93CF;
-				}
-
-				.wplr-link-undo {
-					color: #5E5E5E;
-				}
-
-				.wplr-link-undo:hover {
-					cursor: pointer;
-					color: #2ea2cc;
-				}
-
-				.wplr-sync-info {
-					line-height: 14px;
-				}
-
-				.wplr-sync-lrid-input {
-					width: 56px;
-					font-size: 10px;
-					font-weight: bold;
-					color: black !important;
-				}
-
-			</style>
-
-			<script>
-
-				function wplrsync_handle_response( wp_id, response ) {
-					reply = jQuery.parseJSON(response);
-					if ( reply.success ) {
-						// Remove box (if in WP/LR Dashboard)
-						jQuery("#wplr-image-box-" + wp_id).remove();
-						// Update row (if in Media Library)
-						jQuery(".wplrsync-media-" + wp_id).html(reply.html);
-					}
-					else {
-						alert(reply.message);
-					}
-				}
-
-				function wplrsync_unlink( lr_id, wp_id ) {
-					var data = { action: "wplrsync_unlink", lr_id: lr_id, wp_id: wp_id };
-					jQuery.post(ajaxurl, data, function (response) {
-						wplrsync_handle_response( wp_id, response );
-					});
-				}
-
-				function wplrsync_link( wp_id, ignore ) {
-					if (!ignore) {
-						lr_id = jQuery(".wplrsync-link-" + wp_id).val();
-					}
-					else {
-						lr_id = 0;
-					}
-					var data = { action: "wplrsync_link", lr_id: lr_id, wp_id: wp_id };
-					jQuery.post(ajaxurl, data, function (response) {
-						wplrsync_handle_response( wp_id, response );
-					});
-				}
-			</script>
-		';
-	}
-
-	function manage_media_columns( $cols ) {
-		$cols["WPLRSync"] = "LR Sync";
-		return $cols;
-	}
-
-	function manage_media_custom_column( $column_name, $wpid ) {
-		if ( $column_name != 'WPLRSync' )
-			return;
-		$meta = wp_get_attachment_metadata( $wpid );
-		if ( !($meta && isset( $meta['width'] ) && isset( $meta['height'] )) ) {
-			return;
-		}
-		$info = $this->get_sync_info( $wpid );
-		$lr_id = empty( $info ) ? null : $info->lr_id;
-		$lastsync = empty( $info ) ? null : $info->lastsync;
-		echo '<div class="wplr-sync-field" data-wp-id="' . $wpid . '" data-lr-id="' . 
-			$lr_id . '" data-lastsync="' . $lastsync . '" data-is-server-side="true"></div>';
-	}
-
-	/*****************************************************************************
 		HELPERS FOR TAXONOMIES MANAGEMENT
 		USED BY KEYWORDS (CORE) AND POST TYPES (EXTENSION)
 	*****************************************************************************/
@@ -2531,6 +2356,11 @@ class Meow_WPLR_Sync_Core {
 
 		$term = get_term_by( 'name', $keyword['name'], $taxonomy );
 		if ( !empty( $term ) ) {
+			if ( (int)$wplr->get_meta( $metaKey, $keywordId ) === $term->term_id )
+				return;
+			// This term was there before us, so it is the user's: remember it, to never delete it.
+			if ( empty( $this->get_own_terms( array( $term->term_id ), $metaKey ) ) )
+				$wplr->set_meta( 'wplr_reused_term', $term->term_id, $taxonomy, true );
 			$wplr->set_meta( $metaKey, $keywordId, $term->term_id, true );
 			$is_term_exists = true;
 		}
@@ -2571,26 +2401,49 @@ class Meow_WPLR_Sync_Core {
 		wp_update_term( $termId, $taxonomy, array( 'parent' => $parentTermId ) );
 	}
 
+	// The folder or keyword is gone. Its term is always unlinked, but only deleted if it was ours and nothing uses it.
+	// The post type doesn't matter anymore, it is still there for the extensions which call this.
 	function remove_taxonomy( $folderId, $taxonomy, $postType, $metaKey ) {
 		global $wplr;
-		$id = $wplr->get_meta( $metaKey, $folderId );
-		$objs = get_objects_in_term( $id, $taxonomy );
-		$args = array(
-			'post_type' => $postType,
-			'tax_query' => array(
-				array( 'taxonomy' => $taxonomy, 'field' => 'id', 'terms' => (int)$id )
-			)
-		);
-		$query = new WP_Query( $args );
-		if ( $query->found_posts < 1 ) {
-			$r = wp_delete_term( $id, $taxonomy );
-			if ( is_wp_error( $r ) ) {
-				error_log( "Issue while deleting the folder " . $folderId . "." );
-				error_log( $r->get_error_message() );
-				return;
-			}
-			$wplr->delete_meta( $metaKey, $folderId );
+		$ids = $wplr->get_meta( $metaKey, $folderId, true );
+		$wplr->delete_meta( $metaKey, $folderId );
+		$term = empty( $ids ) ? null : get_term( (int)$ids[0], $taxonomy );
+		if ( !( $term instanceof WP_Term ) || $this->is_term_needed( $term, $metaKey ) )
+			return;
+		$r = wp_delete_term( $term->term_id, $taxonomy );
+		if ( is_wp_error( $r ) ) {
+			error_log( "Issue while deleting the folder " . $folderId . "." );
+			error_log( $r->get_error_message() );
 		}
+	}
+
+	// A query on the published posts isn't enough: it deleted categories which only had drafts, private or scheduled
+	// posts, or another type of posts. Everything counts here, even a description or a sub-term made by the user.
+	private function is_term_needed( $term, $metaKey ) {
+		global $wplr;
+		if ( $term->description !== '' || $wplr->get_meta( 'wplr_reused_term', $term->term_id ) )
+			return true;
+		foreach ( get_objects_in_term( $term->term_id, $term->taxonomy ) as $postId ) {
+			// Only the posts that Mappings moved to the trash don't count, they are gone with their collection.
+			if ( get_post_status( $postId ) !== 'trash' || !get_post_meta( $postId, '_wplr_trashed', true ) )
+				return true;
+		}
+		$children = get_term_children( $term->term_id, $term->taxonomy );
+		return count( $children ) > count( $this->get_own_terms( $children, $metaKey ) );
+	}
+
+	// Among those terms, the ones we created: they are linked to a folder or a keyword, and weren't there before.
+	// For the links made by older versions we can't know, so they are considered as ours.
+	private function get_own_terms( $termIds, $metaKey ) {
+		global $wpdb;
+		if ( empty( $termIds ) )
+			return array();
+		$tbl_meta = $wpdb->prefix . 'lrsync_meta';
+		$ids = implode( ',', array_map( 'intval', $termIds ) );
+		$linked = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT value FROM $tbl_meta
+			WHERE ( name IN ( 'wplr_keyword_tax_id', %s ) OR name LIKE %s ) AND value IN ( $ids )", $metaKey, 'wplr_pt_term_id%' ) );
+		$reused = $wpdb->get_col( "SELECT id FROM $tbl_meta WHERE name = 'wplr_reused_term' AND id IN ( $ids )" );
+		return array_diff( $linked, $reused );
 	}
 
 	// If postMetaKey is null, then we consider the postId is the ID
