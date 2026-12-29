@@ -518,6 +518,35 @@ class Meow_WPLR_Sync_Mappings {
 
 	const GALLERY_REGEX = '/(\[gallery\b[^\]]*?\sids=")([0-9,\s]*)(")/';
 
+	// The same gallery, with the opening of its Meow Gallery block if it has been converted to one.
+	const GALLERY_BLOCK_REGEX = '/(?:<!-- wp:meow-gallery\/gallery (\{[^\n]*?\}) -->(\s*(?:<div[^>]*>\s*)?))?(\[gallery\b[^\]]*?\sids=")[0-9,\s]*"/';
+
+	// The Meow Gallery block keeps the photos in its attributes and in its shortcode. If they differ, the editor says
+	// that the block is broken, and its recovery only keeps the photos of the attributes.
+	private function replace_gallery_ids( $content, $ids, &$count ) {
+		return preg_replace_callback( self::GALLERY_BLOCK_REGEX, function( $matches ) use ( $ids ) {
+			$gallery = $matches[3] . implode( ',', $ids ) . '"';
+			if ( $matches[1] === '' ) {
+				return $gallery;
+			}
+			$attributes = json_decode( $matches[1] );
+			if ( !is_object( $attributes ) ) {
+				return '<!-- wp:meow-gallery/gallery ' . $matches[1] . ' -->' . $matches[2] . $gallery;
+			}
+			// The older blocks have more than the ID of each photo, that is kept.
+			$images = array();
+			foreach ( isset( $attributes->images ) ? (array)$attributes->images : array() as $image ) {
+				if ( isset( $image->id ) ) {
+					$images[(int)$image->id] = $image;
+				}
+			}
+			$attributes->images = array_map( function( $id ) use ( $images ) {
+				return isset( $images[$id] ) ? $images[$id] : array( 'id' => $id );
+			}, $ids );
+			return '<!-- wp:meow-gallery/gallery ' . serialize_block_attributes( $attributes ) . ' -->' . $matches[2] . $gallery;
+		}, $content, 1, $count );
+	}
+
 	private function read_media_ids( $post_id, $map ) {
 		$mode = $map->posttype_mode;
 		$ids = array();
@@ -546,8 +575,8 @@ class Meow_WPLR_Sync_Mappings {
 			case 'gallery-shortcode-block':
 				$content = get_post_field( 'post_content', $post_id, 'raw' );
 				$count = 0;
-				$new_content = preg_replace( self::GALLERY_REGEX, '${1}' . implode( ',', $ids ) . '${3}', $content, 1, $count );
-				if ( !$count ) {
+				$new_content = $this->replace_gallery_ids( $content, $ids, $count );
+				if ( !$count || $new_content === null ) {
 					error_log( "Photo Engine: Cannot find the gallery in the post $post_id." );
 				}
 				else if ( $new_content !== $content ) {

@@ -96,6 +96,11 @@ class Meow_WPLR_Sync_Explorer {
 			return $args;
 		}
 		$args['wplr_place'] = $place;
+		// Media Library Assistant does its own query in the windows, and it only keeps the arguments it knows too.
+		add_filter( 'mla_media_modal_query_final_terms', function( $args ) use ( $place ) {
+			$args['wplr_place'] = $place;
+			return $args;
+		} );
 		// The scripts of WordPress sort the photos by date when they receive them: they need to know their position.
 		$position = ( max( 1, (int)( $args['paged'] ?? 1 ) ) - 1 ) * (int)( $args['posts_per_page'] ?? 0 );
 		add_filter( 'wp_prepare_attachment_for_js', function( $photo ) use ( &$position ) {

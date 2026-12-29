@@ -6,7 +6,7 @@ License: GPLv3
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 6.6.5
+Stable tag: 6.6.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -64,6 +64,11 @@ Replace all the files. Nothing else to do.
 Official FAQ is [here](https://meowapps.com/wplr-sync/issues/).
 
 == Changelog ==
+
+= 6.6.6 (2026/12/29) =
+* Fix: Public API: Removed the PHP notices on PHP 8.2 and newer.
+* Fix: Collections: Media windows no longer show all the photos when Media Library Assistant is active.
+* Fix: Galleries converted to a Meow Gallery block now update when their photos change in Lightroom (thanks Mariano).
 
 = 6.6.5 (2026/12/23) =
 * Fix: Security: The QR code is now drawn locally, so the site address and its API token are no longer sent to an outside service.

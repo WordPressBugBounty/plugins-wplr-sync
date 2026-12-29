@@ -2,6 +2,9 @@
 
 class Meow_WPLR_Sync_Public_API {
 	private $route_prefix = 'wplr/v1';
+	private $running = false;
+	private $error = null;
+	private $result = null;
 
 	public function __construct() {
 		add_action( 'rest_api_init', array( $this, 'init_rest' ) );
